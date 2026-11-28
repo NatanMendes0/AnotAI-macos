@@ -5,5 +5,10 @@ enum AppVersion {
     static let mcpPort = 4041
     static let current = "1.6.1"
     static let githubRepo = "NatanMendes0/AnotAI-macos"
-    static let macZipName = "AnotAI-macOS.zip"
+    static let macZipName = macZipName(for: current)
+
+    static func macZipName(for version: String) -> String {
+        let tag = version.hasPrefix("v") ? version : "v" + version
+        return "anotAI-\(tag).zip"
+    }
 }

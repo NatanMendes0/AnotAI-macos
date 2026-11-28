@@ -232,6 +232,8 @@ import AVFoundation
     }
 
     @Test func updateVersionComparison() {
+        #expect(AppVersion.macZipName(for: "v1.6.1") == "anotAI-v1.6.1.zip")
+        #expect(AppVersion.macZipName(for: "1.6.1") == "anotAI-v1.6.1.zip")
         #expect(UpdateChecker.isNewerVersion("v1.2.0", than: "1.1.0"))
         #expect(UpdateChecker.isNewerVersion("1.1.1", than: "1.1.0"))
         #expect(!UpdateChecker.isNewerVersion("v1.1.0", than: "1.1.0"))

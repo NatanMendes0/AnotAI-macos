@@ -2,83 +2,90 @@ name: Build macOS Release
 
 on:
   push:
-    tags: ['v*']
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: anotai-macos-release
+  queue: max
 
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build-macos:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare version and release notes
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+            > "$RUNNER_TEMP/published-tags"
+          python3 Scripts/prepare-release.py "$RUNNER_TEMP/published-tags"
 
       - name: Install whisper.cpp
         run: brew install whisper-cpp
 
-      - name: Run Tests
+      - name: Run tests
         run: swift test
 
-      - name: Build App
-        run: make app
-
-      - name: Package
+      - name: Build and package app
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          ASSET: ${{ steps.release.outputs.asset }}
         run: |
-          cd build
-          zip -r AnotAI-macOS.zip AnotAI.app
+          make app
+          /usr/bin/codesign --verify --strict build/AnotAI.app
+          test "$(build/AnotAI.app/Contents/MacOS/AnotAI --version)" = "AnotAI ${TAG#v}"
+          test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw build/AnotAI.app/Contents/Info.plist)" = "${TAG#v}"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent build/AnotAI.app "build/$ASSET"
 
-      - name: Upload Artifact
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AnotAI-macOS
-          path: build/AnotAI-macOS.zip
+          name: ${{ steps.release.outputs.asset }}
+          path: build/${{ steps.release.outputs.asset }}
+          if-no-files-found: error
+          overwrite: true
 
-      - name: Extract Release Notes
-        id: notes
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          ASSET: ${{ steps.release.outputs.asset }}
+          LATEST: ${{ steps.release.outputs.latest }}
         run: |
-          python3 - <<'PY'
-          import os, re, pathlib
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+          else
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
 
-          tag = os.environ["GITHUB_REF_NAME"]
-          changelog = pathlib.Path("CHANGELOG.md")
-          out_path = pathlib.Path("build/release-notes.md")
-          has_notes = False
-
-          if changelog.exists():
-              text = changelog.read_text(encoding="utf-8")
-              pattern = re.compile(
-                  rf"^##\s+{re.escape(tag)}\s*\n(.*?)(?=^##\s+|\Z)",
-                  re.MULTILINE | re.DOTALL,
-              )
-              match = pattern.search(text)
-              if match:
-                  body = match.group(1).strip()
-                  if body:
-                      out_path.parent.mkdir(parents=True, exist_ok=True)
-                      out_path.write_text(body + "\n", encoding="utf-8")
-                      has_notes = True
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-              f.write(f"has_notes={'true' if has_notes else 'false'}\n")
-          PY
-
-      - name: Create Release (with Changelog)
-        if: startsWith(github.ref, 'refs/tags/') && steps.notes.outputs.has_notes == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: build/AnotAI-macOS.zip
-          body_path: build/release-notes.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create Release (Auto Notes Fallback)
-        if: startsWith(github.ref, 'refs/tags/') && steps.notes.outputs.has_notes != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: build/AnotAI-macOS.zip
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          if state=$(gh release view "$TAG" --json isDraft --jq '.isDraft'); then
+            if [ "$state" = true ]; then
+              gh release upload "$TAG" "build/$ASSET" --clobber
+              gh release edit "$TAG" --draft=false --latest="$LATEST" \
+                --title "AnotAI $TAG" --notes-file build/release-notes.md
+            else
+              assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+              if ! grep -Fxq "$ASSET" <<< "$assets"; then
+                gh release upload "$TAG" "build/$ASSET"
+              fi
+            fi
+          else
+            gh release create "$TAG" "build/$ASSET" --verify-tag --latest="$LATEST" \
+              --title "AnotAI $TAG" --notes-file build/release-notes.md
+          fi

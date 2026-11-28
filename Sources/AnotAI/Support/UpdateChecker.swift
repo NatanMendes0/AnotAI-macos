@@ -113,17 +113,14 @@ final class UpdateChecker: NSObject, ObservableObject {
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let tag = (json["tag_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !tag.isEmpty {
-            let assets = json["assets"] as? [[String: Any]] ?? []
-            var zipURL = ""
-            var zipName = AppVersion.macZipName
-            for a in assets {
-                if let name = a["name"] as? String, name.hasSuffix(".zip"),
-                   let dl = a["browser_download_url"] as? String {
-                    zipURL = dl
-                    zipName = name
-                    break
-                }
+            let expectedZip = AppVersion.macZipName(for: tag)
+            let assets = (json["assets"] as? [[String: Any]] ?? []).compactMap {
+                asset -> (name: String, url: String)? in
+                guard let name = asset["name"] as? String, name.hasSuffix(".zip"),
+                      let url = asset["browser_download_url"] as? String else { return nil }
+                return (name, url)
             }
+            guard let zip = assets.first(where: { $0.name == expectedZip }) ?? assets.first else { return nil }
             let htmlURL = (json["html_url"] as? String) ?? "https://github.com/\(AppVersion.githubRepo)/releases"
             return UpdateReleaseInfo(
                 currentVersion: AppVersion.current,
@@ -131,8 +128,8 @@ final class UpdateChecker: NSObject, ObservableObject {
                 releaseName: (json["name"] as? String) ?? tag,
                 releaseNotes: (json["body"] as? String) ?? "Atualizações e correções de estabilidade.",
                 htmlURL: htmlURL,
-                zipURL: zipURL.isEmpty ? htmlURL : zipURL,
-                zipName: zipName
+                zipURL: zip.url,
+                zipName: zip.name
             )
         }
 
@@ -145,14 +142,15 @@ final class UpdateChecker: NSObject, ObservableObject {
         if let finalURL = wResp.url?.absoluteString, finalURL.contains("/releases/tag/") {
             let tag = finalURL.components(separatedBy: "/releases/tag/").last?.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) ?? ""
             if !tag.isEmpty {
+                let zipName = AppVersion.macZipName(for: tag)
                 return UpdateReleaseInfo(
                     currentVersion: AppVersion.current,
                     latestVersion: tag,
                     releaseName: tag,
                     releaseNotes: "Nova versão disponível no GitHub Releases.",
                     htmlURL: finalURL,
-                    zipURL: "https://github.com/\(AppVersion.githubRepo)/releases/download/\(tag)/\(AppVersion.macZipName)",
-                    zipName: AppVersion.macZipName
+                    zipURL: "https://github.com/\(AppVersion.githubRepo)/releases/download/\(tag)/\(zipName)",
+                    zipName: zipName
                 )
             }
         }
@@ -171,6 +169,16 @@ extension UpdateChecker: URLSessionDownloadDelegate {
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                 didFinishDownloadingTo location: URL) {
+        if let status = (downloadTask.response as? HTTPURLResponse)?.statusCode,
+           !(200..<300).contains(status) {
+            Task { @MainActor in
+                self.downloading = false
+                self.downloadProgress = 0
+                self.downloadTask = nil
+                self.errorMessage = "Não foi possível baixar a atualização (HTTP \(status))."
+            }
+            return
+        }
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser
         let dest = downloads.appendingPathComponent(targetFilename.value)

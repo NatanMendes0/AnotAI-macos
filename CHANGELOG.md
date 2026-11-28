@@ -6,11 +6,13 @@ Todas as mudanças notáveis de cada versão do AnotAI para macOS são documenta
 
 ### Português
 
+- Primeira release do AnotAI no GitHub, com novo ícone e escolha da pasta de gravações.
 - O checklist inicial se concentra nas permissões da gravação. O Whisper local pode ser configurado em Transcrição.
 - A aba **Gerar ata com qualquer IA** copia o prompt, as notas e a transcrição para colar na IA de sua preferência.
 
 ### English
 
+- First AnotAI release on GitHub, with a new icon and a recording folder picker.
 - The setup checklist focuses on recording permissions. Local Whisper can be configured under Transcription.
 - The **Generate minutes with any AI** tab copies the prompt, notes, and transcript for use with your preferred AI.
 

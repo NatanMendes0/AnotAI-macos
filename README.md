@@ -38,6 +38,12 @@ flowchart LR
 - **Aviso técnico de privacidade:** durante a gravação, o AnotAI informa o destino do áudio e do texto conforme as configurações ativas. Desativar o lembrete personalizado não oculta esse aviso.
 - **Transcrição local ou na nuvem:** escolha Whisper local ou os serviços de STT compatíveis. Com a transcrição na nuvem, trechos de áudio são enviados ao provedor selecionado; o Whisper local pode servir como fallback, se estiver instalado e configurado.
 
+## Releases para macOS
+
+Cada push na branch `main` roda os testes, compila o AnotAI e publica um arquivo `anotAI-vX.X.X.zip`. A primeira release usa a versão do projeto. As seguintes incrementam a versão de correção automaticamente, ou usam uma versão mais alta definida no código e no `Info.plist`.
+
+A descrição usa a seção correspondente do `CHANGELOG.md` quando ela existe. Para as outras versões, o workflow lista os commits desde a release anterior.
+
 ## Início rápido
 
 ```bash
