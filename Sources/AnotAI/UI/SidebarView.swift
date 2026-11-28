@@ -20,25 +20,18 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Logo + version badge (matching Windows sidebar)
             HStack(spacing: 7) {
-                Image(systemName: "waveform.circle.fill")
+                Image(systemName: "waveform")
                     .font(.system(size: 17))
-                    .foregroundStyle(CoastalTheme.text)
+                    .foregroundStyle(CoastalTheme.accent)
+                    .accessibilityHidden(true)
                 Text("AnotAI")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(CoastalTheme.text)
-                Text("v\(AppVersion.current)")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(CoastalTheme.badgeFg)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(CoastalTheme.badgeBg, in: RoundedRectangle(cornerRadius: 4))
                 Spacer()
             }
             .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
+            .padding(.vertical, 16)
 
             // Primary action button + extra modes menu
             HStack(spacing: 6) {
@@ -53,10 +46,10 @@ struct SidebarView: View {
                     }
                 } label: {
                     HStack(spacing: 7) {
-                        Circle()
-                            .fill(recorder.isRecording ? Color.white : CoastalTheme.btnInkFg)
-                            .frame(width: 7, height: 7)
-                        Text(recorder.isRecording ? "Parar gravação" : "+ Nova reunião")
+                        Image(systemName: recorder.isRecording ? "stop.fill" : "plus")
+                            .font(.system(size: 11, weight: .semibold))
+                            .accessibilityHidden(true)
+                        Text(recorder.isRecording ? "Parar gravação" : "Nova reunião")
                             .font(.system(size: 13, weight: .semibold))
                         Spacer(minLength: 0)
                     }
@@ -64,7 +57,7 @@ struct SidebarView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(
-                        recorder.isRecording ? CoastalTheme.danger : CoastalTheme.btnInkBg,
+                        recorder.isRecording ? CoastalTheme.dangerAction : CoastalTheme.btnInkBg,
                         in: RoundedRectangle(cornerRadius: 8)
                     )
                 }
@@ -85,7 +78,7 @@ struct SidebarView: View {
                             selectedMeetingID = m.id
                         }
                         Divider()
-                        Button("Verificar configuração…", action: onOpenSetup)
+                        Button("Verificar permissões…", action: onOpenSetup)
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 12, weight: .semibold))
@@ -107,7 +100,11 @@ struct SidebarView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12))
                     .foregroundStyle(CoastalTheme.faintText)
-                TextField("Buscar reuniões…", text: $searchText)
+                TextField(
+                    "Buscar reuniões…",
+                    text: $searchText,
+                    prompt: Text("Buscar reuniões…").foregroundStyle(CoastalTheme.faintText)
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
                     .foregroundStyle(CoastalTheme.text)
@@ -206,14 +203,16 @@ struct SidebarView: View {
                         settings.themeMode = next
                         recorder.showToast(next == .dark ? "Tema escuro ativado" : "Tema claro ativado", duration: 1.8)
                     } label: {
-                        Text("🌓")
+                        Image(systemName: settings.themeMode == .dark ? "sun.max" : "moon")
                             .font(.system(size: 12))
+                            .foregroundStyle(CoastalTheme.text)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5.5)
                             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Alternar tema claro ou escuro")
                     .help("Alternar tema claro/escuro")
 
                     Button {
@@ -234,7 +233,6 @@ struct SidebarView: View {
             .padding(10)
             .background(CoastalTheme.surfaceSoft)
         }
-        .background(CoastalTheme.surfaceSoft)
         .confirmationDialog(
             "Excluir “\(confirmDelete?.title ?? "")”?",
             isPresented: Binding(
@@ -436,7 +434,8 @@ private struct SidebarRow: View {
                             Text("· \(formatClock(meeting.durationSeconds))")
                         }
                         if meeting.enhancedMD != nil {
-                            Text("· ✨")
+                            Image(systemName: "sparkles")
+                                .accessibilityLabel("Ata gerada")
                         }
                     }
                     .font(.system(size: 11))
@@ -447,16 +446,17 @@ private struct SidebarRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
-                isSelected ? CoastalTheme.surface : Color.clear,
+                isSelected ? CoastalTheme.selectionBg : Color.clear,
                 in: RoundedRectangle(cornerRadius: 8)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? CoastalTheme.separator : Color.clear, lineWidth: 1)
+                    .stroke(isSelected ? CoastalTheme.infoBorder : Color.clear, lineWidth: 1)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .padding(.horizontal, 8)
     }
 

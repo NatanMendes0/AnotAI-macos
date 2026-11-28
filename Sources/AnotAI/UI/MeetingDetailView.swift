@@ -4,22 +4,27 @@ import UniformTypeIdentifiers
 
 struct MeetingDetailView: View {
     @EnvironmentObject private var store: MeetingStore
-    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var templateStore: TemplateStore
 
     let meetingID: UUID
 
     private enum LeftTab: String, CaseIterable {
-        case notes = "Minhas Notas"
-        case enhanced = "Aprimorado (IA)"
-        case minutesPrompt = "Gerar ata com qualquer IA"
+        case notes = "Notas"
+        case enhanced = "Ata com IA"
+        case minutesPrompt = "Prompt para ata"
+    }
+
+    private enum InspectorTab: String, CaseIterable {
+        case transcript = "Transcrição"
+        case ask = "Perguntar à IA"
     }
 
     @State private var tab: LeftTab = .notes
     @State private var titleDraft = ""
-    @State private var showTranscriptPane = true
-    @State private var showChatDock = true
+    @State private var showInspector = true
+    @State private var inspectorTab: InspectorTab = .transcript
+    @State private var chat = MeetingChatState()
     @State private var confirmDelete = false
     @FocusState private var titleFocused: Bool
 
@@ -29,27 +34,25 @@ struct MeetingDetailView: View {
 
     var body: some View {
         if let m = meeting {
-            VStack(spacing: 0) {
+            VStack(spacing: 12) {
                 header(m)
-                Rectangle().fill(CoastalTheme.separator).frame(height: 1)
+                    .anotaiPanel()
 
-                // Main split: Notes/Enhanced/External AI Prompt on left + Collapsible Transcript on right
                 HSplitView {
                     leftPane(m)
-                        .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                        .anotaiPanel()
+                        .padding(.trailing, showInspector ? 5 : 0)
+                        .frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity)
 
-                    if showTranscriptPane {
-                        rightTranscriptPane(m)
-                            .frame(minWidth: 260, idealWidth: 340, maxWidth: 480, maxHeight: .infinity)
+                    if showInspector {
+                        inspector(m)
+                            .anotaiPanel()
+                            .padding(.leading, 5)
+                            .frame(minWidth: 278, idealWidth: 360, maxWidth: 640, maxHeight: .infinity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                // Bottom Chat Dock
-                Rectangle().fill(CoastalTheme.separator).frame(height: 1)
-                AskDockView(meetingID: meetingID, expanded: $showChatDock)
             }
-            .background(CoastalTheme.background)
             .onAppear {
                 titleDraft = m.title
                 tab = (m.enhancedMD != nil && !isRecordingThis) ? .enhanced : .notes
@@ -75,133 +78,154 @@ struct MeetingDetailView: View {
     // MARK: - Header
 
     private func header(_ m: Meeting) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                TextField("Título da reunião", text: $titleDraft)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 19, weight: .bold, design: .rounded))
-                    .foregroundStyle(CoastalTheme.text)
-                    .focused($titleFocused)
-                    .onSubmit { commitTitle() }
-                    .onChange(of: titleFocused) { _, focused in
-                        if !focused { commitTitle() }
-                    }
-
-                HStack(spacing: 8) {
-                    Text(formattedDate(m.createdAt))
-                    if m.durationSeconds > 1 {
-                        Text("· \(formatClock(m.durationSeconds))")
-                    }
-                    if !m.transcript.isEmpty {
-                        Text("· \(m.transcript.count) trechos")
-                    }
-                }
-                .font(.system(size: 11.5))
-                .foregroundStyle(CoastalTheme.secondaryText)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                headerTitle(m)
+                Text("Feito por Natan Mendes 🤖")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(CoastalTheme.secondaryText)
+                    .fixedSize()
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(CoastalTheme.surfaceSoft, in: Capsule())
             }
 
-            Spacer()
-
-            Picker("Categoria", selection: Binding<UUID?>(
-                get: { m.categoryID },
-                set: { store.moveMeeting(meetingID, to: $0) }
-            )) {
-                Text("Sem categoria").tag(Optional<UUID>.none)
-                ForEach(store.categories) { category in
-                    Text(category.name).tag(Optional(category.id))
-                }
-            }
-            .labelsHidden()
-            .frame(maxWidth: 145)
-            .help("Organizar reunião por categoria")
-
-            // Template picker
-            Picker("", selection: Binding(
-                get: { m.templateID },
-                set: { store.updateTemplate(meetingID, templateID: $0) }
-            )) {
-                ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
-                    Text(tpl.name).tag(tpl.id)
-                }
-            }
-            .labelsHidden()
-            .frame(maxWidth: 190)
-
-            // Enhance button
-            Button {
-                Task {
-                    await recorder.enhance(meetingID: meetingID, automatic: false)
-                    if store.meeting(meetingID)?.enhancedMD != nil {
-                        tab = .enhanced
+            HStack(spacing: 8) {
+                Picker("Categoria", selection: Binding<UUID?>(
+                    get: { m.categoryID },
+                    set: { store.moveMeeting(meetingID, to: $0) }
+                )) {
+                    Text("Sem categoria").tag(Optional<UUID>.none)
+                    ForEach(store.categories) { category in
+                        Text(category.name).tag(Optional(category.id))
                     }
                 }
-            } label: {
-                HStack(spacing: 5) {
-                    if isEnhancing {
-                        ProgressView().controlSize(.mini)
-                    } else {
-                        Image(systemName: "sparkles")
-                    }
-                    Text(isEnhancing ? "Aprimorando…" : (m.enhancedMD == nil ? "Aprimorar com IA" : "Reaprimorar"))
-                }
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(CoastalTheme.btnInkFg)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6.5)
-                .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 7))
-            }
-            .buttonStyle(.plain)
-            .disabled(isEnhancing || (!m.hasTranscript && m.notesMD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                .labelsHidden()
+                .frame(maxWidth: 145)
+                .help("Organizar reunião por categoria")
 
-            // Toggle Transcript pane
-            Button {
-                withAnimation(.easeInOut(duration: 0.16)) { showTranscriptPane.toggle() }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: showTranscriptPane ? "sidebar.right" : "sidebar.left")
-                    Text(showTranscriptPane ? "Ocultar transcrição" : "Transcrição")
+                Picker("Modelo de ata", selection: Binding(
+                    get: { m.templateID },
+                    set: { store.updateTemplate(meetingID, templateID: $0) }
+                )) {
+                    ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
+                        Text(tpl.name).tag(tpl.id)
+                    }
                 }
-                .font(.system(size: 12, weight: .medium))
+                .labelsHidden()
+                .frame(maxWidth: 190)
+                .help("Modelo de ata")
+
+                Spacer(minLength: 8)
+                enhanceButton(m)
+                inspectorToggle
+                meetingMenu(m)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func headerTitle(_ m: Meeting) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            TextField("Título da reunião", text: $titleDraft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(CoastalTheme.text)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
+                .focused($titleFocused)
+                .onSubmit { commitTitle() }
+                .onChange(of: titleFocused) { _, focused in
+                    if !focused { commitTitle() }
+                }
+            HStack(spacing: 8) {
+                Text(formattedDate(m.createdAt))
+                if m.durationSeconds > 1 {
+                    Text("· \(formatClock(m.durationSeconds))")
+                }
+                if !m.transcript.isEmpty {
+                    Text("· \(m.transcript.count) trechos")
+                }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(CoastalTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func enhanceButton(_ m: Meeting) -> some View {
+        Button {
+            Task {
+                await recorder.enhance(meetingID: meetingID, automatic: false)
+                if store.meeting(meetingID)?.enhancedMD != nil {
+                    tab = .enhanced
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                if isEnhancing {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "sparkles")
+                }
+                Text(isEnhancing ? "Aprimorando…" : (m.enhancedMD == nil ? "Aprimorar com IA" : "Reaprimorar"))
+            }
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(CoastalTheme.btnInkFg)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6.5)
+            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(isEnhancing || (!m.hasTranscript && m.notesMD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+    }
+
+    private var inspectorToggle: some View {
+        Button {
+            showInspector.toggle()
+        } label: {
+            Label(showInspector ? "Recolher painel lateral" : "Abrir painel lateral", systemImage: "sidebar.right")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(showInspector ? CoastalTheme.accent : CoastalTheme.text)
+                .frame(width: 32, height: 30)
+                .background(
+                    showInspector ? CoastalTheme.accentSoft : CoastalTheme.surfaceSoft,
+                    in: RoundedRectangle(cornerRadius: 7)
+                )
+        }
+        .buttonStyle(.plain)
+        .help(showInspector ? "Recolher transcrição e chat" : "Mostrar transcrição e chat")
+    }
+
+    private func meetingMenu(_ m: Meeting) -> some View {
+        Menu {
+            Button("Retranscrever do áudio") {
+                recorder.retranscribe(meetingID: meetingID)
+                recorder.showToast("Retranscrição iniciada…")
+            }
+            .disabled(recorder.isRecording)
+
+            Button("Abrir pasta no Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([store.folder(for: m)])
+            }
+
+            Divider()
+
+            Button("Excluir reunião", role: .destructive) {
+                confirmDelete = true
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(CoastalTheme.secondaryText)
+                .frame(width: 28, height: 28)
                 .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-
-            // More menu
-            Menu {
-                Button("Retranscrever do áudio") {
-                    recorder.retranscribe(meetingID: meetingID)
-                    recorder.showToast("Retranscrição iniciada…")
-                }
-                .disabled(recorder.isRecording)
-
-                Button("Abrir pasta no Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([store.folder(for: m)])
-                }
-
-                Divider()
-
-                Button("Excluir reunião", role: .destructive) {
-                    confirmDelete = true
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(CoastalTheme.secondaryText)
-                    .frame(width: 28, height: 28)
-                    .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(CoastalTheme.background)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 
     // MARK: - Notes, minutes and export
@@ -259,82 +283,94 @@ struct MeetingDetailView: View {
                     tab = t
                 } label: {
                     Text(t.rawValue)
-                        .font(.system(size: 12.5, weight: tab == t ? .semibold : .medium))
-                        .foregroundStyle(tab == t ? CoastalTheme.text : CoastalTheme.secondaryText)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(
-                            tab == t ? CoastalTheme.surface : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 7)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7)
-                                .stroke(tab == t ? CoastalTheme.separator : Color.clear, lineWidth: 1)
-                        )
+                        .anotaiTab(isSelected: tab == t)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
     private func exportToolbar(_ m: Meeting) -> some View {
-        HStack(spacing: 6) {
-            ToolbarMiniButton(title: "Copiar (Obsidian)") {
+        Menu {
+            Button("Copiar Markdown para Obsidian") {
                 copyString(Enhancer.buildObsidianMarkdown(meeting: m, includeTranscript: false), toast: "Markdown (Obsidian) copiado!")
             }
-            ToolbarMiniButton(title: "Copiar + Transcrição") {
+            Button("Copiar com transcrição") {
                 copyString(Enhancer.buildObsidianMarkdown(meeting: m, includeTranscript: true), toast: "Notas + transcrição copiadas!")
             }
-            ToolbarMiniButton(title: "Exportar .md") {
+            Button("Salvar arquivo .md…") {
                 exportMarkdown(m)
             }
+        } label: {
+            Label("Exportar", systemImage: "square.and.arrow.up")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(CoastalTheme.text)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 
-    // MARK: - Right Transcript Pane
+    // MARK: - Inspector
 
-    private func rightTranscriptPane(_ m: Meeting) -> some View {
+    private func inspector(_ m: Meeting) -> some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Transcrição")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(CoastalTheme.text)
-                Spacer()
-                if !recorder.isRecording && !m.transcript.isEmpty {
-                    Button("Retranscrever") {
-                        recorder.retranscribe(meetingID: meetingID)
-                        recorder.showToast("Retranscrição local iniciada…")
+            HStack(spacing: 4) {
+                ForEach(InspectorTab.allCases, id: \.self) { item in
+                    Button {
+                        inspectorTab = item
+                    } label: {
+                        Text(item.rawValue)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(maxWidth: .infinity)
+                            .anotaiTab(isSelected: inspectorTab == item)
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(CoastalTheme.secondaryText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
+                    .accessibilityAddTraits(inspectorTab == item ? .isSelected : [])
                 }
-                Button {
-                    withAnimation(.easeInOut(duration: 0.16)) { showTranscriptPane = false }
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(CoastalTheme.secondaryText)
+                if inspectorTab == .transcript && !recorder.isRecording && m.hasTranscript {
+                    Button {
+                        recorder.retranscribe(meetingID: meetingID)
+                        recorder.showToast("Retranscrição local iniciada…")
+                    } label: {
+                        Label("Retranscrever", systemImage: "arrow.clockwise")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(CoastalTheme.secondaryText)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Retranscrever")
                 }
-                .buttonStyle(.plain)
-                .help("Recolher painel de transcrição")
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9.5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .background(CoastalTheme.surfaceSoft)
 
-            Rectangle().fill(CoastalTheme.separator).frame(height: 1)
+            Divider()
 
-            TranscriptView(meetingID: meetingID)
-                .background(CoastalTheme.surface)
+            ZStack {
+                TranscriptView(meetingID: meetingID)
+                    .opacity(inspectorTab == .transcript ? 1 : 0)
+                    .allowsHitTesting(inspectorTab == .transcript)
+                    .accessibilityHidden(inspectorTab != .transcript)
+                    .disabled(inspectorTab != .transcript)
+
+                AskView(meetingID: meetingID, chat: $chat, isActive: inspectorTab == .ask)
+                    .opacity(inspectorTab == .ask ? 1 : 0)
+                    .allowsHitTesting(inspectorTab == .ask)
+                    .accessibilityHidden(inspectorTab != .ask)
+                    .disabled(inspectorTab != .ask)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(CoastalTheme.surface)
     }
 
     // MARK: - Helpers
@@ -375,24 +411,6 @@ struct MeetingDetailView: View {
     }
 }
 
-private struct ToolbarMiniButton: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(CoastalTheme.secondaryText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4.5)
-                .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 private struct MeetingMinutesPromptPane: View {
     let meeting: Meeting
     let onCopy: (String) -> Void
@@ -407,13 +425,8 @@ private struct MeetingMinutesPromptPane: View {
 
             Button(action: { onCopy(prompt) }) {
                 Label("Copiar prompt e transcrição", systemImage: "doc.on.doc.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(CoastalTheme.infoFg, in: RoundedRectangle(cornerRadius: 8))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AnotAIPrimaryButtonStyle())
 
             ScrollView {
                 Text(prompt)

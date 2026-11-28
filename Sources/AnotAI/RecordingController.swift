@@ -36,7 +36,7 @@ final class RecordingController: ObservableObject {
     private var session: RecordingSession?
     private var mic: MicRecorder?
     private var system: SystemAudioRecorder?
-    private var captureSystemAudio = false
+    private(set) var captureSystemAudio = false
 
     static private(set) weak var shared: RecordingController?
 

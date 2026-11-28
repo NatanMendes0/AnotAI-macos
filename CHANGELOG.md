@@ -2,6 +2,22 @@
 
 Todas as mudanças notáveis de cada versão do AnotAI para macOS são documentadas aqui e publicadas automaticamente nas Releases do GitHub.
 
+## v1.7.0
+
+### Português
+
+- Janela principal em estilo bento, com painéis arredondados e uma paleta em preto, branco e azul-escuro. O AnotAI também ganhou um novo ícone.
+- O painel direito reúne **Transcrição** e **Perguntar à IA** em abas. Arraste o divisor para ajustar a largura. O chat tem histórico rolável e preserva o rascunho ao trocar de aba.
+- A tela inicial mostra as fontes de áudio, o modo de transcrição e a pasta de destino antes da gravação. O aviso de captura respeita a opção de gravar somente o microfone.
+- O menu **Exportar** reúne as ações de copiar Markdown e salvar a ata com a transcrição.
+
+### English
+
+- The main window uses a bento layout with rounded panels and a black, white, and dark blue palette. AnotAI also has a new app icon.
+- The right panel has **Transcript** and **Ask AI** tabs. Drag the divider to adjust its width. Chat history scrolls, and unsent drafts stay in place when switching tabs.
+- Before recording, the home screen shows the audio sources, transcription mode, and destination folder. The recording notice reflects microphone-only capture when selected.
+- The **Export** menu groups the actions for copying Markdown and saving meeting notes with the transcript.
+
 ## v1.6.1
 
 ### Português

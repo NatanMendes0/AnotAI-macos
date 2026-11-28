@@ -32,10 +32,15 @@ struct SetupSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Text("🎙️").font(.system(size: 40))
+                Image(systemName: "mic")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(CoastalTheme.accent)
+                    .frame(width: 42, height: 42)
+                    .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Configurar o AnotAI").font(.title2.weight(.semibold))
-                    Text("Permissões de gravação e opções de IA")
+                    Text("Escolha quais fontes de áudio o AnotAI pode capturar.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -46,7 +51,7 @@ struct SetupSheet: View {
                     SetupRow(
                         done: s.micGranted,
                         title: "Microfone",
-                        detail: "Seu lado da conversa (identificado como “Eu”).",
+                        detail: "Sua voz aparece como “Eu” na transcrição.",
                         actionLabel: s.micUndetermined ? "Permitir" : "Abrir Ajustes"
                     ) {
                         if s.micUndetermined {
@@ -57,8 +62,8 @@ struct SetupSheet: View {
                     }
                     SetupRow(
                         done: s.screenGranted,
-                        title: "Áudio do sistema (Gravação de Tela e Áudio do Sistema)",
-                        detail: "Os demais participantes (identificados como “Outros”) — capturados diretamente do áudio do Mac, sem bot na chamada. O macOS agrupa isso em Gravação de Tela; depois de ativar, reinicie o AnotAI.",
+                        title: "Áudio do sistema",
+                        detail: "O áudio do Mac aparece como “Outros”. Ative em Gravação de Tela e Áudio do Sistema e reinicie o AnotAI. A captura é de áudio.",
                         actionLabel: "Ativar"
                     ) {
                         if !Permissions.requestScreenCapture() {
@@ -69,7 +74,7 @@ struct SetupSheet: View {
                     SetupRow(
                         done: s.aiReady,
                         title: "IA para aprimoramento (opcional)",
-                        detail: "Groq (gratuito via conta em console.groq.com), Gemini, OpenAI, Claude ou Ollama local para usar Aprimorar e Perguntar dentro do AnotAI.",
+                        detail: "Configure um provedor local ou na nuvem para gerar atas e fazer perguntas sobre a reunião.",
                         actionLabel: "Abrir Ajustes de IA"
                     ) {
                         openAISettings()
@@ -84,8 +89,7 @@ struct SetupSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Concluir") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.oat)
+                    .buttonStyle(AnotAIPrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 16)
@@ -128,8 +132,9 @@ struct SetupRow: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(done ? Color.green : Color.secondary)
+                .foregroundStyle(done ? CoastalTheme.ok : CoastalTheme.secondaryText)
                 .padding(.top, 1)
+                .accessibilityLabel(done ? "Configurado" : "Pendente")
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
                 Text(detail)

@@ -75,11 +75,11 @@ private struct TranscriptRow: View {
             HStack(spacing: 6) {
                 Text(speaker.label)
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(speaker == .me ? CoastalTheme.accent : CoastalTheme.infoFg)
+                    .foregroundStyle(speaker == .me ? CoastalTheme.accent : CoastalTheme.secondaryText)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(
-                        speaker == .me ? CoastalTheme.accentSoft : CoastalTheme.infoBg,
+                        speaker == .me ? CoastalTheme.accentSoft : CoastalTheme.surfaceRaised,
                         in: RoundedRectangle(cornerRadius: 4)
                     )
                 Text(formatClock(start))

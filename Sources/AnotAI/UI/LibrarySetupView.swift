@@ -38,7 +38,7 @@ struct WelcomeFlowView: View {
                         legacyLibrary = .legacyMuesli()
                         initialLocation = .suggested()
                     }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(AnotAIPrimaryButtonStyle())
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -165,7 +165,7 @@ struct LibraryLocationForm: View {
                     Text("Preparando a pasta…").foregroundStyle(.secondary)
                 } else {
                     Button(confirmTitle, action: confirm)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(AnotAIPrimaryButtonStyle())
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -230,7 +230,7 @@ struct LibraryRecoveryView: View {
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Tentar novamente") { library.refresh() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AnotAIPrimaryButtonStyle())
                 Button("Escolher outra pasta…") {
                     draft = LibraryLocationDraft(initial: .suggested())
                 }

@@ -1,191 +1,236 @@
 import SwiftUI
+import AppKit
 
-/// Bottom chat dock for asking questions about a meeting, matching Muesli para Windows.
-struct AskDockView: View {
+struct MeetingChatState {
+    var question = ""
+    var thinking = false
+    var error: String?
+}
+
+struct AskView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var settings: AppSettings
-    let meetingID: UUID
-    @Binding var expanded: Bool
-
-    @State private var question = ""
-    @State private var thinking = false
-    @State private var errorText: String?
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var fieldFocused: Bool
 
-    private var meeting: Meeting? { store.meeting(meetingID) }
+    let meetingID: UUID
+    @Binding var chat: MeetingChatState
+    let isActive: Bool
+
+    private let endOfConversation = "chat-end"
+
+    private var canSend: Bool {
+        settings.hasAIConfigured && store.canWrite && !chat.thinking
+    }
+
+    private var hasQuestion: Bool {
+        !chat.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
+        let messages = store.meeting(meetingID)?.chat ?? []
+
         VStack(spacing: 0) {
-            // Header bar with quick prompts
-            HStack(spacing: 8) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: expanded ? "chevron.down" : "chevron.up")
-                            .font(.system(size: 10.5, weight: .bold))
-                        Text("Perguntar à IA")
-                            .font(.system(size: 12, weight: .semibold))
-                        if let count = meeting?.chat.count, count > 0 {
-                            Text("(\(count))")
-                                .font(.system(size: 11))
+            conversation(messages)
+
+            Divider()
+            VStack(alignment: .leading, spacing: 9) {
+                if settings.hasAIConfigured {
+                    suggestions
+                } else {
+                    Button("Configurar IA…") {
+                        UserDefaults.standard.set("ai", forKey: "settingsSelectedTab")
+                        NSApp.activate(ignoringOtherApps: true)
+                        openWindow(id: "settings")
+                    }
+                    .buttonStyle(.link)
+                }
+
+                HStack(alignment: .bottom, spacing: 9) {
+                    TextField(
+                        "Pergunte sobre a reunião…",
+                        text: $chat.question,
+                        prompt: Text("Pergunte sobre a reunião…").foregroundStyle(CoastalTheme.faintText),
+                        axis: .vertical
+                    )
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(CoastalTheme.text)
+                        .lineLimit(1...4)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(fieldFocused ? CoastalTheme.accent : CoastalTheme.border, lineWidth: 1)
+                                .allowsHitTesting(false)
+                        }
+                        .focused($fieldFocused)
+                        .onSubmit { send() }
+                        .disabled(!settings.hasAIConfigured || !store.canWrite)
+
+                    Button {
+                        send()
+                    } label: {
+                        Label("Enviar pergunta", systemImage: "arrow.up")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(CoastalTheme.btnInkFg)
+                            .frame(width: 34, height: 34)
+                            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
+                            .opacity(canSend && hasQuestion ? 1 : 0.4)
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Enviar pergunta (⌘↩)")
+                    .disabled(!isActive || !canSend || !hasQuestion)
+                }
+            }
+            .padding(12)
+            .background(CoastalTheme.surfaceSoft)
+        }
+        .onChange(of: isActive) { _, active in
+            if !active { fieldFocused = false }
+        }
+    }
+
+    private func conversation(_ messages: [ChatMessage]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if messages.isEmpty {
+                        emptyState
+                    }
+
+                    ForEach(messages) { message in
+                        ChatBubble(message: message)
+                    }
+
+                    if chat.thinking {
+                        HStack(spacing: 7) {
+                            ProgressView().controlSize(.mini)
+                            Text("Analisando reunião…")
+                                .font(.caption)
                                 .foregroundStyle(CoastalTheme.secondaryText)
                         }
                     }
-                    .foregroundStyle(CoastalTheme.text)
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
-                if settings.hasAIConfigured {
-                    QuickPromptChip(title: "Plano de ação") {
-                        send(custom: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
+                    if let error = chat.error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(CoastalTheme.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
                     }
-                    QuickPromptChip(title: "Email de follow-up") {
-                        send(custom: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
-                    }
+
+                    Color.clear.frame(height: 1).id(endOfConversation)
                 }
+                .padding(14)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 7)
-            .background(CoastalTheme.surfaceSoft)
-
-            if expanded {
-                if let chat = meeting?.chat, !chat.isEmpty || thinking || errorText != nil {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 8) {
-                                ForEach(chat) { message in
-                                    DockBubble(message: message).id(message.id)
-                                }
-                                if thinking {
-                                    HStack(spacing: 6) {
-                                        ProgressView().controlSize(.mini)
-                                        Text("Analisando reunião…")
-                                            .font(.caption)
-                                            .foregroundStyle(CoastalTheme.secondaryText)
-                                    }
-                                    .id("thinking")
-                                }
-                                if let errorText {
-                                    Label(errorText, systemImage: "exclamationmark.triangle")
-                                        .font(.caption)
-                                        .foregroundStyle(CoastalTheme.danger)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                        }
-                        .frame(maxHeight: 165)
-                        .background(CoastalTheme.surface)
-                        .onChange(of: chat.count) { _, _ in
-                            if let last = chat.last?.id {
-                                withAnimation { proxy.scrollTo(last, anchor: .bottom) }
-                            }
-                        }
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    TextField(
-                        settings.hasAIConfigured
-                            ? "Pergunte qualquer coisa sobre esta reunião…"
-                            : "Configure uma chave de IA em Configurações para perguntar…",
-                        text: $question
-                    )
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(CoastalTheme.text)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(CoastalTheme.separator, lineWidth: 1))
-                    .focused($fieldFocused)
-                    .onSubmit { send(custom: nil) }
-                    .disabled(!settings.hasAIConfigured || thinking)
-
-                    Button { send(custom: nil) } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(question.isEmpty ? CoastalTheme.faintText : CoastalTheme.accent)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(question.isEmpty || thinking || !settings.hasAIConfigured)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(CoastalTheme.surfaceSoft)
+            .defaultScrollAnchor(messages.isEmpty ? .top : .bottom)
+            .onChange(of: messages.count) { _, _ in
+                proxy.scrollTo(endOfConversation, anchor: .bottom)
+            }
+            .onChange(of: chat.thinking) { _, _ in
+                proxy.scrollTo(endOfConversation, anchor: .bottom)
             }
         }
     }
 
-    private func send(custom: String?) {
-        let q = (custom ?? question).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !thinking, let meeting, store.beginLibraryWork() else { return }
-        if custom == nil { question = "" }
-        expanded = true
-        errorText = nil
-        store.appendChat(meetingID, message: ChatMessage(role: "user", text: q))
-        thinking = true
-        Task {
-            defer {
-                thinking = false
-                store.endLibraryWork()
-            }
-            do {
-                let history = store.meeting(meetingID)?.chat.dropLast().map { $0 } ?? []
-                let answer = try await Enhancer(settings: settings).ask(
-                    meeting: meeting,
-                    history: Array(history),
-                    question: q
-                )
-                store.appendChat(meetingID, message: ChatMessage(role: "assistant", text: answer))
-            } catch {
-                errorText = error.localizedDescription
-            }
-            fieldFocused = true
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Image(systemName: "bubble.left.and.text.bubble.right")
+                .font(.system(size: 19))
+                .foregroundStyle(CoastalTheme.accent)
+                .accessibilityHidden(true)
+            Text("Pergunte sobre esta reunião")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(CoastalTheme.text)
+            Text(settings.hasAIConfigured
+                 ? "Consulte decisões, próximos passos ou um ponto da conversa."
+                 : "Configure um provedor de IA para usar as notas e a transcrição nas respostas.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(CoastalTheme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
     }
-}
 
-private struct QuickPromptChip: View {
-    let title: String
-    let action: () -> Void
+    private var suggestions: some View {
+        HStack(spacing: 6) {
+            suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
+            suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+        }
+        .disabled(!canSend)
+    }
 
-    var body: some View {
-        Button(action: action) {
+    private func suggestion(_ title: String, prompt: String) -> some View {
+        Button {
+            send(custom: prompt)
+        } label: {
             Text(title)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
+                .padding(.vertical, 5)
                 .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(CoastalTheme.separator, lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
         }
         .buttonStyle(.plain)
     }
+
+    private func send(custom: String? = nil) {
+        let question = (custom ?? chat.question).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isActive, canSend, !question.isEmpty,
+              let meeting = store.meeting(meetingID), store.beginLibraryWork() else { return }
+
+        if custom == nil { chat.question = "" }
+        chat.error = nil
+        chat.thinking = true
+        store.appendChat(meetingID, message: ChatMessage(role: "user", text: question))
+
+        Task {
+            defer {
+                chat.thinking = false
+                store.endLibraryWork()
+            }
+            do {
+                let answer = try await Enhancer(settings: settings).ask(
+                    meeting: meeting,
+                    history: meeting.chat,
+                    question: question
+                )
+                store.appendChat(meetingID, message: ChatMessage(role: "assistant", text: answer))
+            } catch {
+                chat.error = error.localizedDescription
+            }
+        }
+    }
 }
 
-private struct DockBubble: View {
+private struct ChatBubble: View {
     let message: ChatMessage
 
     var body: some View {
         if message.role == "user" {
             HStack {
-                Spacer(minLength: 60)
+                Spacer(minLength: 24)
                 Text(message.text)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
                     .foregroundStyle(CoastalTheme.text)
                     .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
                     .textSelection(.enabled)
             }
         } else {
             MarkdownView(markdown: message.text)
                 .font(.system(size: 13))
-                .padding(.trailing, 30)
         }
     }
 }

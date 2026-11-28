@@ -33,6 +33,7 @@ struct RecordBar: View {
 
             LevelMeter(label: "Eu", level: recorder.micLevel)
             LevelMeter(label: "Outros", level: recorder.sysLevel)
+                .help("Nível do áudio do sistema")
 
             Spacer()
 
@@ -62,7 +63,7 @@ struct RecordBar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(CoastalTheme.danger, in: RoundedRectangle(cornerRadius: 7))
+                    .background(CoastalTheme.dangerAction, in: RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(.plain)
             .keyboardShortcut(".", modifiers: .command)

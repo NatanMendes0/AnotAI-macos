@@ -73,12 +73,12 @@ Fluxo básico: clique em **+ Nova reunião**, converse e anote os pontos importa
 
 ## Dicas de uso
 
-- **Gere uma ata com qualquer IA.** Abra a aba **Gerar ata com qualquer IA** e selecione **Copiar prompt e transcrição** para colar as instruções, anotações e a transcrição disponível na IA de sua preferência.
+- **Gere uma ata com qualquer IA.** Abra a aba **Prompt para ata** e selecione **Copiar prompt e transcrição** para colar as instruções, anotações e a transcrição disponível na IA de sua preferência.
 - **Faça notas rápidas, sem se preocupar com a forma.** Anotações como `rever preço — Ana cuida do redesign` já ajudam: a transcrição fornece o contexto e suas notas destacam o que importa.
 - **Use modelos de ata.** Modelos como Auto, 1:1, Vendas, Stand-up, Entrevista e Brainstorm mudam a estrutura do texto aprimorado. Selecione um deles no cabeçalho da reunião.
 - **Prefira fones de ouvido.** O cancelamento de eco ajuda a evitar que o áudio dos outros participantes volte pelo microfone. Fones melhoram ainda mais a separação das fontes.
 - **Transcreva novamente a partir do áudio.** No menu **⋯**, você pode reprocessar os arquivos de áudio com Whisper local — por exemplo, depois de trocar o modelo ou se a transcrição não tiver sido concluída.
-- **Pergunte sobre uma reunião.** O recurso **Perguntar** responde com base na transcrição e nas notas daquela reunião, por exemplo: “o que decidimos?” ou “redija um e-mail de acompanhamento”.
+- **Pergunte sobre uma reunião.** Selecione **Perguntar à IA** ao lado de **Transcrição** no painel direito. As respostas usam as notas e a transcrição da reunião. Arraste o divisor ao lado das notas para ajustar a largura do painel.
 - **Organize a barra lateral.** Recolha categorias que não estiver usando para ter uma visão geral mais compacta; expanda-as novamente quando quiser acessar as conversas.
 
 ## Provedores de IA para aprimorar notas e responder perguntas

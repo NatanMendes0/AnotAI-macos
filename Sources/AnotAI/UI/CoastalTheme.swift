@@ -1,8 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Paper-and-ink theme palette matching Muesli para Windows (Light & Dark modes).
-/// Kept named `CoastalTheme` + `Color.oat` so existing views compile seamlessly.
+/// AnotAI's semantic palette for the light and dark macOS appearances.
 enum CoastalTheme {
     private static func dynamic(light: UInt32, dark: UInt32, alpha: Double = 1.0) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -15,44 +14,62 @@ enum CoastalTheme {
         })
     }
 
-    static let background = dynamic(light: 0xF7F6F2, dark: 0x161614)      // --bg
-    static let surface = dynamic(light: 0xFFFFFF, dark: 0x1F1F1C)         // --panel
-    static let surfaceSoft = dynamic(light: 0xFBFAF7, dark: 0x262622)     // --panel-soft
-    static let surfaceRaised = dynamic(light: 0xEFECE3, dark: 0x2A2A25)
-    static let text = dynamic(light: 0x21201C, dark: 0xF2F0E8)            // --ink
-    static let bodyText = dynamic(light: 0x3D3B34, dark: 0xD5D2C8)        // --body-c
-    static let secondaryText = dynamic(light: 0x75726A, dark: 0x9E9B90)   // --muted
-    static let faintText = dynamic(light: 0xA9A69B, dark: 0x6F6C63)       // --faint
-    static let accent = dynamic(light: 0x5F7A24, dark: 0x9EC24B)          // --accent
-    static let accentSoft = dynamic(light: 0xEFF1E3, dark: 0x28301B)      // --accent-soft
-    static let accentBright = dynamic(light: 0x5F7A24, dark: 0x9EC24B)
-    static let separator = dynamic(light: 0xE8E6DE, dark: 0x2F2F2A)       // --border
-    static let border = dynamic(light: 0xD9D6CB, dark: 0x3E3E37)          // --border-strong
-    static let selectionBg = dynamic(light: 0xE4E2D5, dark: 0x3C3E2D)
-    static let hoverBg = dynamic(light: 0x21201C, dark: 0xF2F0E8, alpha: 0.05)
+    private static let brandBlue: UInt32 = 0x164194
+    static let brand = dynamic(light: brandBlue, dark: brandBlue)
 
-    static let danger = dynamic(light: 0xB3402F, dark: 0xE06C5A)
-    static let dangerSoft = dynamic(light: 0xF9ECE9, dark: 0x36201D)
-    static let ok = dynamic(light: 0x16A34A, dark: 0x4ADE80)
-    static let infoBg = dynamic(light: 0xEDF4FF, dark: 0x172336)
-    static let infoBorder = dynamic(light: 0xC7DCFF, dark: 0x274066)
-    static let infoFg = dynamic(light: 0x1E40AF, dark: 0x93C5FD)
-    static let badgeBg = dynamic(light: 0xDBEAFE, dark: 0x1E3A5F)
-    static let badgeFg = dynamic(light: 0x1E40AF, dark: 0x93C5FD)
+    static let background = dynamic(light: 0xFFFFFF, dark: 0x101010)
+    static let workspace = dynamic(light: 0xF2F3F5, dark: 0x101010)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x171717)
+    static let surfaceSoft = dynamic(light: 0xF6F6F6, dark: 0x1E1E1E)
+    static let surfaceRaised = dynamic(light: 0xEBEBEB, dark: 0x292929)
+    static let text = dynamic(light: 0x000000, dark: 0xFFFFFF)
+    static let bodyText = dynamic(light: 0x303030, dark: 0xE0E0E0)
+    static let secondaryText = dynamic(light: 0x555555, dark: 0xB5B5B5)
+    static let faintText = dynamic(light: 0x686868, dark: 0x9B9B9B)
+    static let accent = dynamic(light: brandBlue, dark: 0xABC5FF)
+    static let accentSoft = dynamic(light: 0xEEF3FC, dark: 0x1B2A48)
+    static let separator = dynamic(light: 0xE4E4E4, dark: 0x333333)
+    static let border = dynamic(light: 0xD2D2D2, dark: 0x494949)
+    static let selectionBg = accentSoft
+
+    static let danger = dynamic(light: 0xAB3029, dark: 0xFFAAA1)
+    static let dangerAction = dynamic(light: 0xAB3029, dark: 0xAB3029)
+    static let dangerSoft = dynamic(light: 0xFFF0EE, dark: 0x39201E)
+    static let ok = dynamic(light: 0x177347, dark: 0x8DDCB0)
+    static let infoBg = accentSoft
+    static let infoBorder = dynamic(light: 0xCBD8EF, dark: 0x3D5074)
+    static let infoFg = accent
     static let warnBg = dynamic(light: 0xFCF7EA, dark: 0x2C2514)
     static let warnFg = dynamic(light: 0x79601E, dark: 0xE9C46A)
     static let warnBorder = dynamic(light: 0xEDE3C6, dark: 0x4A3D1D)
-    static let btnInkBg = dynamic(light: 0x21201C, dark: 0xF2F0E8)
-    static let btnInkFg = dynamic(light: 0xFFFFFF, dark: 0x181815)
+    static let btnInkBg = dynamic(light: 0x000000, dark: 0xFFFFFF)
+    static let btnInkFg = dynamic(light: 0xFFFFFF, dark: 0x000000)
 }
 
-extension Color {
-    static let oat = CoastalTheme.accent
+struct AnotAIPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(CoastalTheme.btnInkFg)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
+    }
 }
 
 extension View {
-    func coastalShell() -> some View {
-        self.background(CoastalTheme.background)
+    func anotaiPanel() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        return self
+            .background(CoastalTheme.surface, in: shape)
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(CoastalTheme.separator, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
     }
 
     func anotaiCard(padding: CGFloat = 14) -> some View {
@@ -60,5 +77,15 @@ extension View {
             .padding(padding)
             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(CoastalTheme.separator, lineWidth: 1))
+    }
+
+    func anotaiTab(isSelected: Bool) -> some View {
+        self
+            .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+            .foregroundStyle(isSelected ? CoastalTheme.accent : CoastalTheme.secondaryText)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(isSelected ? CoastalTheme.selectionBg : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
     }
 }

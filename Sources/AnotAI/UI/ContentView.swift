@@ -13,41 +13,47 @@ struct ContentView: View {
     @State private var showSetup = false
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            HStack(spacing: 0) {
+        ZStack {
+            HStack(alignment: .top, spacing: 12) {
                 SidebarView(
                     selectedMeetingID: $selectedMeetingID,
                     searchText: $searchText,
                     onOpenSetup: { showSetup = true }
                 )
-                .frame(width: 254)
+                .frame(width: 226)
+                .frame(maxHeight: .infinity)
+                .anotaiPanel()
 
-                Rectangle()
-                    .fill(CoastalTheme.separator)
-                    .frame(width: 1)
-
-                VStack(spacing: 0) {
-                    // Top signature bar (matching Windows .main-topbar)
-                    HStack {
-                        if let consent = consentNoticeText {
-                            Label(consent, systemImage: "info.circle")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(CoastalTheme.secondaryText)
-                                .lineLimit(3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Text("Feito por Natan Mendes 🤖")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(CoastalTheme.faintText)
+                VStack(spacing: 12) {
+                    if let update = updateChecker.availableUpdate, !updateChecker.bannerDismissed {
+                        UpdateCornerBanner(
+                            info: update,
+                            onOpenUpdates: {
+                                UserDefaults.standard.set("updates", forKey: "settingsSelectedTab")
+                                NSApp.activate(ignoringOtherApps: true)
+                                openWindow(id: "settings")
+                            },
+                            onDismiss: { updateChecker.bannerDismissed = true }
+                        )
+                        .anotaiPanel()
+                        .transition(.opacity)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-                    .padding(.bottom, 2)
 
                     if recorder.isRecording {
-                        RecordBar()
-                        Rectangle().fill(CoastalTheme.separator).frame(height: 1)
+                        VStack(spacing: 0) {
+                            RecordBar()
+                            if let consent = consentNoticeText {
+                                Divider()
+                                Label(consent, systemImage: "info.circle")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(CoastalTheme.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 9)
+                            }
+                        }
+                        .anotaiPanel()
                     }
 
                     if let warning = recorder.systemAudioWarning ?? recorder.micWarning {
@@ -55,12 +61,14 @@ struct ContentView: View {
                             recorder.systemAudioWarning = nil
                             recorder.micWarning = nil
                         }
+                        .anotaiPanel()
                     }
 
                     if let error = recorder.lastError {
                         ErrorBanner(text: error) {
                             recorder.lastError = nil
                         }
+                        .anotaiPanel()
                     }
 
                     if let id = selectedMeetingID, store.meeting(id) != nil {
@@ -77,30 +85,13 @@ struct ContentView: View {
                             },
                             onOpenSetup: { showSetup = true }
                         )
+                        .anotaiPanel()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CoastalTheme.background)
             }
-            .background(CoastalTheme.background)
-
-            // Floating top-right update notification (only shown when a newer release exists)
-            if let update = updateChecker.availableUpdate, !updateChecker.bannerDismissed {
-                UpdateCornerBanner(
-                    info: update,
-                    onOpenUpdates: {
-                        UserDefaults.standard.set("updates", forKey: "settingsSelectedTab")
-                        NSApp.activate(ignoringOtherApps: true)
-                        openWindow(id: "settings")
-                    },
-                    onDismiss: {
-                        updateChecker.bannerDismissed = true
-                    }
-                )
-                .padding(.top, recorder.isRecording ? 72 : 34)
-                .padding(.trailing, 18)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
+            .padding(14)
+            .background(CoastalTheme.workspace)
 
             // Bottom center toast feedback
             if let toast = recorder.toastMessage {
@@ -151,7 +142,7 @@ struct ContentView: View {
             sttEngine: settings.sttEngine,
             cloudFallback: settings.sttCloudFallback,
             cloudSTTConfigured: settings.sttEngine == .local || !settings.resolvedSTTKeys().isEmpty,
-            systemAudio: settings.captureSystemAudio && recorder.systemAudioWarning == nil,
+            systemAudio: recorder.captureSystemAudio && recorder.systemAudioWarning == nil,
             automaticEnhancement: settings.autoEnhanceOnStop && settings.hasAIConfigured,
             aiProvider: provider,
             aiProviderIsLocal: aiProviderIsLocal,
@@ -171,7 +162,9 @@ private struct UpdateCornerBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("🚀").font(.system(size: 16))
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(CoastalTheme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Nova versão: \(info.latestVersion)")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -186,7 +179,7 @@ private struct UpdateCornerBanner: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(CoastalTheme.infoFg, in: RoundedRectangle(cornerRadius: 6))
+                .background(CoastalTheme.brand, in: RoundedRectangle(cornerRadius: 6))
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10.5, weight: .bold))
@@ -197,50 +190,71 @@ private struct UpdateCornerBanner: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(CoastalTheme.infoBg, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(CoastalTheme.infoBorder, lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .background(CoastalTheme.infoBg)
     }
 }
 
 private struct EmptyHomeState: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var store: MeetingStore
+    @EnvironmentObject private var recorder: RecordingController
+    @EnvironmentObject private var library: LibraryController
     let onStart: () -> Void
     let onOpenSetup: () -> Void
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        if hour < 12 { return "Bom dia!" }
-        if hour < 18 { return "Boa tarde!" }
-        return "Boa noite!"
+    private var captureSummary: String {
+        guard settings.captureSystemAudio else { return "Somente microfone" }
+        return Permissions.screenCaptureGranted
+            ? "Microfone e áudio do sistema"
+            : "Microfone · áudio do sistema sem permissão"
+    }
+
+    private var transcriptionSummary: String {
+        guard settings.isSTTReady else { return "A configurar" }
+        if settings.sttEngine == .local || settings.resolvedSTTKeys().isEmpty {
+            return "Neste Mac · Whisper"
+        }
+        let provider = settings.sttEngine.shortLabel
+        return settings.sttCloudFallback
+            ? "Na nuvem · \(provider), com reserva local"
+            : "Na nuvem · \(provider)"
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Text("🎙️")
-                .font(.system(size: 46))
-            Text(greeting)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundStyle(CoastalTheme.text)
-            Text("Inicie uma nova gravação ou selecione uma reunião anterior na barra lateral.\nVocê pode configurar a transcrição local ou na nuvem em Configurações.")
-                .font(.system(size: 13.5))
-                .foregroundStyle(CoastalTheme.secondaryText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "waveform")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(CoastalTheme.accent)
+                .frame(width: 44, height: 44)
+                .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
 
-            HStack(spacing: 10) {
+            Text("Antes de gravar")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(CoastalTheme.text)
+                .accessibilityAddTraits(.isHeader)
+            Text("Confira a captura, a transcrição e onde a reunião será salva.")
+                .font(.system(size: 14))
+                .foregroundStyle(CoastalTheme.secondaryText)
+
+            VStack(alignment: .leading, spacing: 12) {
+                summaryRow("Captura", value: captureSummary, icon: "mic")
+                summaryRow("Transcrição", value: transcriptionSummary, icon: "text.alignleft")
+                summaryRow("Pasta", value: library.location?.displayPath ?? store.baseDir.path, icon: "folder")
+                    .help(store.baseDir.path)
+            }
+            .anotaiCard(padding: 16)
+
+            HStack(spacing: 12) {
                 Button(action: onStart) {
                     Label("Iniciar nova reunião", systemImage: "record.circle")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(CoastalTheme.btnInkFg)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 9))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AnotAIPrimaryButtonStyle())
+                .disabled(!store.canWrite || recorder.isRecording || recorder.isChangingCapture)
 
                 if SetupStatus.current(settings: settings).needsRecordingSetup {
-                    Button("Verificar setup", action: onOpenSetup)
+                    Button("Verificar permissões", action: onOpenSetup)
                         .buttonStyle(.plain)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(CoastalTheme.text)
@@ -250,10 +264,29 @@ private struct EmptyHomeState: View {
                         .overlay(RoundedRectangle(cornerRadius: 9).stroke(CoastalTheme.border, lineWidth: 1))
                 }
             }
-            .padding(.top, 4)
         }
+        .frame(maxWidth: 510, alignment: .leading)
+        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
+    }
+
+    private func summaryRow(_ title: String, value: String, icon: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(CoastalTheme.accent)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            Text(title)
+                .fontWeight(.semibold)
+                .frame(width: 82, alignment: .leading)
+            Text(value)
+                .foregroundStyle(CoastalTheme.secondaryText)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.system(size: 13))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -273,7 +306,6 @@ private struct WarningBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(CoastalTheme.warnBg)
-        .overlay(Rectangle().fill(CoastalTheme.warnBorder).frame(height: 1), alignment: .bottom)
     }
 }
 
@@ -294,6 +326,5 @@ private struct ErrorBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(CoastalTheme.dangerSoft)
-        .overlay(Rectangle().fill(CoastalTheme.danger.opacity(0.25)).frame(height: 1), alignment: .bottom)
     }
 }
