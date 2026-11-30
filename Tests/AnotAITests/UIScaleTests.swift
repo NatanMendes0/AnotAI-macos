@@ -1,0 +1,88 @@
+import Testing
+import Foundation
+import SwiftUI
+@testable import AnotAI
+
+@Suite(.serialized)
+struct UIScaleTests {
+    private func withCleanUIScale(_ body: () async throws -> Void) async throws {
+        let store = Bundle.main.bundleIdentifier == AppVersion.bundleID
+            ? UserDefaults.standard
+            : (UserDefaults(suiteName: AppVersion.bundleID) ?? .standard)
+        let previous = store.object(forKey: "uiScale")
+        store.removeObject(forKey: "uiScale")
+        defer {
+            if let previous {
+                store.set(previous, forKey: "uiScale")
+            } else {
+                store.removeObject(forKey: "uiScale")
+            }
+        }
+        try await body()
+    }
+
+    @Test func appZoomClampAndStepping() {
+        #expect(AppZoom.clamp(.nan) == 1.0)
+        #expect(AppZoom.clamp(.infinity) == 1.0)
+        #expect(AppZoom.clamp(0.1) == 0.85)
+        #expect(AppZoom.clamp(4.0) == 2.00)
+        #expect(AppZoom.clamp(1.25) == 1.25)
+
+        #expect(AppZoom.nextZoomIn(from: 1.0) == 1.10)
+        #expect(AppZoom.nextZoomIn(from: 1.15) == 1.25)
+        #expect(AppZoom.nextZoomIn(from: 2.00) == 2.00)
+
+        #expect(AppZoom.nextZoomOut(from: 1.0) == 0.90)
+        #expect(AppZoom.nextZoomOut(from: 1.15) == 1.10)
+        #expect(AppZoom.nextZoomOut(from: 0.85) == 0.85)
+
+        #expect(AppZoom.isDefault(1.0))
+        #expect(!AppZoom.isDefault(1.10))
+        #expect(AppZoom.percentageLabel(for: 1.25) == "125%")
+    }
+
+    @Test func appSettingsZoomPersistsAndResets() async throws {
+        try await withCleanUIScale {
+            await MainActor.run {
+                let settings = AppSettings()
+                #expect(settings.effectiveUIScale == 1.0)
+                #expect(settings.isDefaultZoom)
+                #expect(settings.canZoomIn)
+                #expect(settings.canZoomOut)
+
+                settings.zoomIn()
+                #expect(settings.effectiveUIScale == 1.10)
+                #expect(!settings.isDefaultZoom)
+
+                settings.setZoom(2.00)
+                #expect(!settings.canZoomIn)
+                #expect(settings.canZoomOut)
+                settings.zoomIn()
+                #expect(settings.effectiveUIScale == 2.00)
+
+                settings.resetZoom()
+                #expect(settings.effectiveUIScale == 1.0)
+                #expect(settings.isDefaultZoom)
+
+                settings.setZoom(0.85)
+                #expect(!settings.canZoomOut)
+                settings.zoomOut()
+                #expect(settings.effectiveUIScale == 0.85)
+
+                settings.setZoom(1.40)
+                let reloaded = AppSettings()
+                #expect(reloaded.effectiveUIScale == 1.40)
+                #expect(reloaded.zoomPercentageLabel == "140%")
+            }
+        }
+    }
+
+    @Test func uiScaleSizingRespectsBoundsAndRounding() {
+        #expect(UIScale.size(14, scale: 1.0) == 14)
+        #expect(UIScale.size(14, scale: 1.5) == 21)
+        #expect(UIScale.size(13, scale: 2.0) == 26)
+        #expect(UIScale.size(12, scale: .nan) == 12)
+        #expect(UIScale.dimension(226, scale: 2.0, min: 210, max: 360) == 360)
+        #expect(UIScale.dimension(226, scale: 0.85, min: 210, max: 360) == 210)
+    }
+}

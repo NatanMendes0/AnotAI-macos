@@ -2,6 +2,36 @@ import Foundation
 import SwiftUI
 import Combine
 
+enum AppZoom {
+    static let levels: [Double] = [0.85, 0.90, 1.00, 1.10, 1.25, 1.40, 1.60, 1.80, 2.00]
+    static let defaultScale: Double = 1.00
+    static let minScale: Double = 0.85
+    static let maxScale: Double = 2.00
+
+    static func clamp(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultScale }
+        return min(max(value, minScale), maxScale)
+    }
+
+    static func nextZoomIn(from value: Double) -> Double {
+        let current = clamp(value)
+        return levels.first(where: { $0 > current + 0.001 }) ?? maxScale
+    }
+
+    static func nextZoomOut(from value: Double) -> Double {
+        let current = clamp(value)
+        return levels.last(where: { $0 < current - 0.001 }) ?? minScale
+    }
+
+    static func isDefault(_ value: Double) -> Bool {
+        abs(clamp(value) - defaultScale) < 0.001
+    }
+
+    static func percentageLabel(for value: Double) -> String {
+        "\(Int((clamp(value) * 100).rounded()))%"
+    }
+}
+
 enum AppThemeMode: String, CaseIterable, Identifiable {
     case light = "light"
     case dark = "dark"
@@ -150,6 +180,7 @@ private enum AppSettingsDefaults {
 @MainActor
 final class AppSettings: ObservableObject {
     @AppStorage("themeMode", store: AppSettingsDefaults.store) var themeModeRaw: String = AppThemeMode.light.rawValue
+    @AppStorage("uiScale", store: AppSettingsDefaults.store) var uiScale: Double = AppZoom.defaultScale
     @AppStorage("autoEnhanceOnStop", store: AppSettingsDefaults.store) var autoEnhanceOnStop: Bool = true
     @AppStorage("sttEngine", store: AppSettingsDefaults.store) var sttEngineRaw: String = STTEngine.local.rawValue
     @AppStorage("sttCloudIntervalSec", store: AppSettingsDefaults.store) var sttCloudIntervalSec: Double = 12
@@ -249,6 +280,43 @@ final class AppSettings: ObservableObject {
     var themeMode: AppThemeMode {
         get { AppThemeMode(rawValue: themeModeRaw) ?? .light }
         set { themeModeRaw = newValue.rawValue; objectWillChange.send() }
+    }
+
+    var effectiveUIScale: Double {
+        AppZoom.clamp(uiScale)
+    }
+
+    var canZoomIn: Bool {
+        effectiveUIScale < AppZoom.maxScale - 0.001
+    }
+
+    var canZoomOut: Bool {
+        effectiveUIScale > AppZoom.minScale + 0.001
+    }
+
+    var isDefaultZoom: Bool {
+        AppZoom.isDefault(uiScale)
+    }
+
+    var zoomPercentageLabel: String {
+        AppZoom.percentageLabel(for: uiScale)
+    }
+
+    func zoomIn() {
+        setZoom(AppZoom.nextZoomIn(from: uiScale))
+    }
+
+    func zoomOut() {
+        setZoom(AppZoom.nextZoomOut(from: uiScale))
+    }
+
+    func resetZoom() {
+        setZoom(AppZoom.defaultScale)
+    }
+
+    func setZoom(_ value: Double) {
+        uiScale = AppZoom.clamp(value)
+        objectWillChange.send()
     }
 
     var aiProvider: AIProvider {
