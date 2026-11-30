@@ -1352,6 +1352,11 @@ private struct RecordingSettingsTab: View {
 
 private struct UpdatesSettingsTab: View {
     @EnvironmentObject private var updateChecker: UpdateChecker
+    @EnvironmentObject private var recorder: RecordingController
+
+    private var recordingBlocksUpdate: Bool {
+        recorder.isRecording || recorder.isChangingCapture
+    }
 
     var body: some View {
         Text("Atualizações")
@@ -1377,7 +1382,7 @@ private struct UpdatesSettingsTab: View {
                         Text(updateChecker.checking ? "Verificando…" : "🔄 Verificar atualizações")
                     }
                 }
-                .disabled(updateChecker.checking)
+                .disabled(updateChecker.isBusy)
             }
 
             Divider()
@@ -1399,28 +1404,53 @@ private struct UpdatesSettingsTab: View {
                     .background(CoastalTheme.surfaceSoft, in: RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
 
-                    if updateChecker.downloading {
-                        ProgressView(value: updateChecker.downloadProgress)
-                        Text("Baixando \(info.zipName)… \(Int(updateChecker.downloadProgress * 100))%")
+                    switch updateChecker.installPhase {
+                    case .idle:
+                        EmptyView()
+                    case .downloading(let progress):
+                        ProgressView(value: progress)
+                        Text("Baixando \(info.zipName)… \(Int((progress * 100).rounded()))%")
                             .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
+                    case .preparing:
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Extraindo e validando atualização…")
+                                .anotaiTextStyle(.caption)
+                                .foregroundStyle(CoastalTheme.secondaryText)
+                        }
+                    case .installing:
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Substituindo app e reiniciando…")
+                                .anotaiTextStyle(.caption)
+                                .foregroundStyle(CoastalTheme.secondaryText)
+                        }
                     }
 
                     HStack(spacing: 10) {
-                        Button("⬇️ Baixar Nova Versão (.zip)") {
-                            updateChecker.downloadUpdate()
+                        Button("Atualizar e reiniciar") {
+                            updateChecker.installUpdate(isRecording: recordingBlocksUpdate)
                         }
-                        .disabled(updateChecker.downloading)
+                        .buttonStyle(.anotaiPrimary)
+                        .disabled(updateChecker.isBusy || recordingBlocksUpdate)
 
                         Button("🌐 Ver no GitHub") {
                             updateChecker.openReleasePage()
                         }
+                        .disabled(updateChecker.installPhase != .idle)
                     }
 
-                    if let fileURL = updateChecker.downloadedFileURL {
-                        Text("✅ Baixado em \(fileURL.path). Extraia e substitua o AnotAI.app na pasta Aplicativos!")
-                            .anotaiTextStyle(.caption, weight: .semibold)
-                            .foregroundStyle(CoastalTheme.ok)
+                    if recordingBlocksUpdate {
+                        Text("Finalize a gravação em andamento antes de atualizar e reiniciar o aplicativo.")
+                            .anotaiTextStyle(.caption)
+                            .foregroundStyle(CoastalTheme.warnFg)
+                    }
+
+                    if let err = updateChecker.errorMessage {
+                        Text("❌ \(err)")
+                            .anotaiTextStyle(.caption)
+                            .foregroundStyle(CoastalTheme.danger)
                     }
                 }
             } else if let okMsg = updateChecker.upToDateMessage {
