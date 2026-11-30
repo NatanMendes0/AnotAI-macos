@@ -9,7 +9,7 @@ Todas as mudanças notáveis de cada versão do AnotAI para macOS são documenta
 - Janela principal em estilo bento, com painéis arredondados e uma paleta em preto, branco e azul-escuro. O AnotAI também ganhou um novo ícone.
 - O painel direito reúne **Transcrição** e **Perguntar à IA** em abas. Arraste o divisor para ajustar a largura. O chat tem histórico rolável e preserva o rascunho ao trocar de aba.
 - A tela inicial mostra as fontes de áudio, o modo de transcrição e a pasta de destino antes da gravação. O aviso de captura respeita a opção de gravar somente o microfone.
-- O menu **Exportar** reúne as ações de copiar Markdown e salvar a ata com a transcrição.
+- O menu **Exportar** reúne as ações de copiar Markdown e salvar o Resumo por IA com a transcrição.
 
 ### English
 
@@ -24,7 +24,7 @@ Todas as mudanças notáveis de cada versão do AnotAI para macOS são documenta
 
 - Primeira release do AnotAI no GitHub, com novo ícone e escolha da pasta de gravações.
 - O checklist inicial se concentra nas permissões da gravação. O Whisper local pode ser configurado em Transcrição.
-- A aba **Gerar ata com qualquer IA** copia o prompt, as notas e a transcrição para colar na IA de sua preferência.
+- A aba **Prompt para Resumo por IA** copia o prompt, as notas e a transcrição para colar na IA de sua preferência.
 
 ### English
 

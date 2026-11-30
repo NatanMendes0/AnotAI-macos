@@ -6,6 +6,7 @@ struct SidebarView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var recorder: RecordingController
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selectedMeetingID: UUID?
     @Binding var searchText: String
     let onOpenSetup: () -> Void
@@ -20,29 +21,34 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 7) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 17))
-                    .foregroundStyle(CoastalTheme.accent)
-                    .accessibilityHidden(true)
-                Text("AnotAI")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(CoastalTheme.text)
-                Spacer()
+            Button {
+                selectedMeetingID = nil
+                searchText = ""
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 17))
+                        .foregroundStyle(CoastalTheme.accent)
+                        .accessibilityHidden(true)
+                    Text("AnotAI")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(CoastalTheme.text)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 16)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 16)
+            .buttonStyle(.anotaiPlain)
+            .help("Ir para a tela inicial")
+            .accessibilityLabel("AnotAI — Tela inicial")
 
             // Primary action button + extra modes menu
             HStack(spacing: 6) {
                 Button {
-                    Task {
-                        if recorder.isRecording {
-                            await recorder.stop()
-                        } else {
-                            await recorder.startNewMeeting()
-                            if let id = recorder.recordingMeetingID { selectedMeetingID = id }
-                        }
+                    if recorder.isRecording {
+                        Task { await recorder.stop() }
+                    } else {
+                        startMeeting()
                     }
                 } label: {
                     HStack(spacing: 7) {
@@ -61,22 +67,28 @@ struct SidebarView: View {
                         in: RoundedRectangle(cornerRadius: 8)
                     )
                 }
-                .buttonStyle(.plain)
-                .disabled(recorder.isChangingCapture)
+                .buttonStyle(.anotaiPlain)
+                .disabled(recorder.isChangingCapture || (!recorder.isRecording && !store.canWrite))
 
                 if !recorder.isRecording {
                     Menu {
-                        Button("Gravar somente microfone") {
-                            Task {
-                                await recorder.startNewMeeting(captureSystemAudio: false)
-                                if let id = recorder.recordingMeetingID { selectedMeetingID = id }
+                        Section("Gravar em categoria") {
+                            Button("Sem categoria") { startMeeting() }
+                            ForEach(store.categories) { category in
+                                Button(category.name) { startMeeting(categoryID: category.id) }
                             }
                         }
-                        .disabled(recorder.isChangingCapture)
+                        .disabled(!canCreateMeeting)
+                        Divider()
+                        Button("Gravar somente microfone") {
+                            startMeeting(captureSystemAudio: false)
+                        }
+                        .disabled(!canCreateMeeting)
                         Button("Nova nota sem áudio") {
                             let m = store.createMeeting()
                             selectedMeetingID = m.id
                         }
+                        .disabled(!canCreateMeeting)
                         Divider()
                         Button("Verificar permissões…", action: onOpenSetup)
                     } label: {
@@ -89,7 +101,11 @@ struct SidebarView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
+                    // Hover state on the presenter can dismiss an open submenu.
+                    .buttonStyle(.plain)
                     .fixedSize()
+                    .help("Opções de nova reunião")
+                    .accessibilityLabel("Opções de nova reunião")
                 }
             }
             .padding(.horizontal, 12)
@@ -114,7 +130,7 @@ struct SidebarView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(CoastalTheme.faintText)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                 }
             }
             .padding(.horizontal, 9)
@@ -140,7 +156,7 @@ struct SidebarView: View {
                         .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.anotaiPlain)
                 .help("Criar categoria")
             }
             .padding(.horizontal, 14)
@@ -196,7 +212,7 @@ struct SidebarView: View {
                         .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
 
                     Button {
                         let next: AppThemeMode = (settings.themeMode == .dark) ? .light : .dark
@@ -211,7 +227,7 @@ struct SidebarView: View {
                             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .accessibilityLabel("Alternar tema claro ou escuro")
                     .help("Alternar tema claro/escuro")
 
@@ -226,7 +242,7 @@ struct SidebarView: View {
                             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .help("Encerrar o AnotAI completamente")
                 }
             }
@@ -291,6 +307,17 @@ struct SidebarView: View {
         }
     }
 
+    private var canCreateMeeting: Bool {
+        store.canWrite && !recorder.isRecording && !recorder.isChangingCapture
+    }
+
+    private func startMeeting(captureSystemAudio: Bool? = nil, categoryID: UUID? = nil) {
+        Task {
+            await recorder.startNewMeeting(captureSystemAudio: captureSystemAudio, categoryID: categoryID)
+            if let id = recorder.recordingMeetingID { selectedMeetingID = id }
+        }
+    }
+
     @ViewBuilder
     private func categorySection(_ category: MeetingCategory?) -> some View {
         let items = filtered.filter { $0.categoryID == category?.id }
@@ -300,7 +327,7 @@ struct SidebarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.16)) {
+                        withAnimation(reduceMotion ? nil : WorkspaceMotion.content) {
                             collapsedCategoryIDsRaw = CollapsedCategoryPreferences.toggle(
                                 categoryKey,
                                 in: collapsedCategoryIDsRaw
@@ -317,30 +344,18 @@ struct SidebarView: View {
                         }
                         .foregroundStyle(CoastalTheme.faintText)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .help(isCollapsed ? "Expandir categoria" : "Recolher categoria")
                     .accessibilityLabel("\(isCollapsed ? "Expandir" : "Recolher") categoria \(category?.name ?? "Sem categoria")")
                     Spacer(minLength: 0)
-                    if let category {
-                        Button {
-                            Task {
-                                if let id = await recorder.startNewMeeting(categoryID: category.id) {
-                                    selectedMeetingID = id
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(CoastalTheme.accent)
-                                .frame(width: 21, height: 21)
-                                .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 5))
-                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(CoastalTheme.separator, lineWidth: 1))
+                    Menu {
+                        Button("gravar aqui") {
+                            startMeeting(categoryID: category?.id)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(recorder.isRecording)
-                        .help("Criar reunião gravada em \(category.name)")
+                        .disabled(!canCreateMeeting)
 
-                        Menu {
+                        if let category {
+                            Divider()
                             Button("Renomear…") {
                                 renamedCategoryName = category.name
                                 categoryToRename = category
@@ -348,16 +363,19 @@ struct SidebarView: View {
                             Button("Excluir categoria…", role: .destructive) {
                                 confirmDeleteCategory = category
                             }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(CoastalTheme.faintText)
-                                .frame(width: 18, height: 20)
                         }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(CoastalTheme.faintText)
+                            .frame(width: 18, height: 20)
                     }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .help("Opções da categoria \(category?.name ?? "Sem categoria")")
+                    .accessibilityLabel("Opções da categoria \(category?.name ?? "Sem categoria")")
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 9)
@@ -435,7 +453,7 @@ private struct SidebarRow: View {
                         }
                         if meeting.enhancedMD != nil {
                             Image(systemName: "sparkles")
-                                .accessibilityLabel("Ata gerada")
+                                .accessibilityLabel("Resumo por IA gerado")
                         }
                     }
                     .font(.system(size: 11))
@@ -455,7 +473,7 @@ private struct SidebarRow: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiPlain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .padding(.horizontal, 8)
     }

@@ -11,6 +11,7 @@ struct AnotAIApp: App {
     @StateObject private var updateChecker = UpdateChecker()
     @StateObject private var templateStore = TemplateStore.shared
     @StateObject private var mcpManager: MCPServerManager
+    @StateObject private var recordingOverlay: RecordingOverlayController
     @State private var selectedMeetingID: UUID?
 
     init() {
@@ -23,11 +24,13 @@ struct AnotAIApp: App {
         let recorder = RecordingController(store: store, settings: settings)
         let library = LibraryController(store: store, recorder: recorder)
         let mcp = MCPServerManager(store: store, settings: settings, recorder: recorder)
+        let recordingOverlay = RecordingOverlayController(store: store, recorder: recorder, settings: settings)
         _settings = StateObject(wrappedValue: settings)
         _store = StateObject(wrappedValue: store)
         _recorder = StateObject(wrappedValue: recorder)
         _library = StateObject(wrappedValue: library)
         _mcpManager = StateObject(wrappedValue: mcp)
+        _recordingOverlay = StateObject(wrappedValue: recordingOverlay)
         _selectedMeetingID = State(initialValue: store.meetings.first?.id)
     }
 
@@ -50,6 +53,7 @@ struct AnotAIApp: App {
                 .environmentObject(updateChecker)
                 .environmentObject(templateStore)
                 .environmentObject(mcpManager)
+                .buttonStyle(.anotaiStandard)
                 .preferredColorScheme(settings.themeMode.colorScheme)
                 .frame(minWidth: 960, minHeight: 620)
                 .background(WindowRegistration())
@@ -105,12 +109,15 @@ struct AnotAIApp: App {
                 .environmentObject(updateChecker)
                 .environmentObject(templateStore)
                 .environmentObject(mcpManager)
+                .buttonStyle(.anotaiStandard)
                 .preferredColorScheme(settings.themeMode.colorScheme)
         }
         .windowResizability(.contentSize)
 
         MenuBarExtra {
-            MenuBarMenu(selectedMeetingID: $selectedMeetingID)
+            MenuBarMenu(selectedMeetingID: $selectedMeetingID, onShowFloatingControls: {
+                recordingOverlay.showControls()
+            })
                 .environmentObject(store)
                 .environmentObject(recorder)
         } label: {
@@ -164,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        RecordingController.shared?.store.flushNotes()
         RecordingController.shared?.emergencyStop()
     }
 
@@ -177,6 +185,7 @@ struct MenuBarMenu: View {
     @EnvironmentObject private var recorder: RecordingController
     @Environment(\.openWindow) private var openWindow
     @Binding var selectedMeetingID: UUID?
+    var onShowFloatingControls: () -> Void = {}
 
     var body: some View {
         if recorder.isRecording {
@@ -189,6 +198,7 @@ struct MenuBarMenu: View {
                 Task { await recorder.stop() }
             }
             .disabled(recorder.isChangingCapture)
+            Button("Mostrar controle flutuante", action: onShowFloatingControls)
         } else {
             Button("Iniciar gravação") {
                 Task {

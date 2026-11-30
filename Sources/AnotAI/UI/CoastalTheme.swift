@@ -1,6 +1,16 @@
 import SwiftUI
 import AppKit
 
+enum WorkspaceMotion {
+    static let content = Animation.easeInOut(duration: 0.17)
+    static let panel = Animation.easeInOut(duration: 0.26)
+    static let minutesReveal = Animation.easeOut(duration: 0.30)
+    static let minutesTransition = AnyTransition.asymmetric(
+        insertion: .offset(y: 8).combined(with: .opacity),
+        removal: .opacity
+    )
+}
+
 /// AnotAI's semantic palette for the light and dark macOS appearances.
 enum CoastalTheme {
     private static func dynamic(light: UInt32, dark: UInt32, alpha: Double = 1.0) -> Color {
@@ -44,20 +54,6 @@ enum CoastalTheme {
     static let warnBorder = dynamic(light: 0xEDE3C6, dark: 0x4A3D1D)
     static let btnInkBg = dynamic(light: 0x000000, dark: 0xFFFFFF)
     static let btnInkFg = dynamic(light: 0xFFFFFF, dark: 0x000000)
-}
-
-struct AnotAIPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(CoastalTheme.btnInkFg)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-    }
 }
 
 extension View {

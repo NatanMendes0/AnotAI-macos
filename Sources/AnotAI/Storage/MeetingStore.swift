@@ -22,6 +22,7 @@ final class MeetingStore: ObservableObject {
     @Published private(set) var isAvailable: Bool
     @Published private(set) var isChanging = false
     @Published private(set) var libraryWorkCount = 0
+    private var notesSaveTasks: [UUID: Task<Void, Never>] = [:]
 
     var meetingsDir: URL {
         baseDir.appendingPathComponent("meetings", isDirectory: true).resolvingSymlinksInPath()
@@ -39,7 +40,12 @@ final class MeetingStore: ObservableObject {
         }
     }
 
+    deinit {
+        for task in notesSaveTasks.values { task.cancel() }
+    }
+
     func open(_ location: LibraryLocation, seedWelcome: Bool = false) {
+        flushNotes()
         baseDir = location.root
         isAvailable = true
         reload()
@@ -47,12 +53,14 @@ final class MeetingStore: ObservableObject {
     }
 
     func close() {
+        flushNotes()
         isAvailable = false
         meetings = []
         categories = []
     }
 
     func setChanging(_ changing: Bool) {
+        if changing { flushNotes() }
         isChanging = changing
     }
 
@@ -86,6 +94,7 @@ final class MeetingStore: ObservableObject {
     /// symlink, so reload whenever the app becomes active as well as on launch.
     func reload() {
         guard isAvailable else { return }
+        flushNotes()
         loadCategories()
         load()
     }
@@ -187,6 +196,30 @@ final class MeetingStore: ObservableObject {
         update(m)
     }
 
+    /// All editors share the current text immediately; only disk writes are
+    /// debounced, so the floating pad and main window cannot overwrite drafts.
+    func editNotes(_ id: UUID, notes: String) {
+        guard canWrite, let index = meetings.firstIndex(where: { $0.id == id }),
+              meetings[index].notesMD != notes else { return }
+        meetings[index].notesMD = notes
+        notesSaveTasks[id]?.cancel()
+        let library = baseDir
+        notesSaveTasks[id] = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled, let self, self.baseDir == library else { return }
+            self.flushNotes(for: id)
+        }
+    }
+
+    func flushNotes(for meetingID: UUID? = nil) {
+        let ids = meetingID.map { [$0] } ?? Array(notesSaveTasks.keys)
+        for id in ids {
+            guard let task = notesSaveTasks.removeValue(forKey: id) else { continue }
+            task.cancel()
+            if canWrite, let meeting = meeting(id) { persist(meeting) }
+        }
+    }
+
     func updateTitle(_ id: UUID, title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var m = meeting(id), !trimmed.isEmpty else { return }
@@ -247,6 +280,7 @@ final class MeetingStore: ObservableObject {
     }
 
     func delete(_ meeting: Meeting) {
+        notesSaveTasks.removeValue(forKey: meeting.id)?.cancel()
         meetings.removeAll { $0.id == meeting.id }
         let folder = folder(for: meeting)
         try? FileManager.default.trashItem(at: folder, resultingItemURL: nil)
@@ -255,6 +289,7 @@ final class MeetingStore: ObservableObject {
     // MARK: - Persistence
 
     private func persist(_ meeting: Meeting) {
+        notesSaveTasks.removeValue(forKey: meeting.id)?.cancel()
         let folder = folder(for: meeting)
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -357,7 +392,7 @@ enum WelcomeContent {
     ## Itens de ação
     - [ ] Se quiser transcrever o áudio, escolha um mecanismo em **Configurações → Transcrição**
     - [ ] Configure chaves do **Groq** (gratuito), **Gemini**, **OpenAI**, **Claude** ou **Ollama** em **Configurações → Modelos de IA**
-    - [ ] Use a aba **Gerar ata com qualquer IA** para copiar o prompt, as anotações e a transcrição e colar na IA de sua preferência
+    - [ ] Use a aba **Prompt para Resumo por IA** para copiar o prompt, as anotações e a transcrição e colar na IA de sua preferência
 
     ## Questões em aberto
     - Qual será sua primeira reunião gravada?

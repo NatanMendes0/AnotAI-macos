@@ -4,6 +4,7 @@ struct EnhancedNotesView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let meetingID: UUID
     let enhancing: Bool
     let onEnhance: () -> Void
@@ -12,6 +13,19 @@ struct EnhancedNotesView: View {
     private var meeting: Meeting? { store.meeting(meetingID) }
 
     var body: some View {
+        let markdown = meeting?.enhancedMD
+        ZStack {
+            content(markdown)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .background(CoastalTheme.surface)
+        .animation(reduceMotion ? nil : WorkspaceMotion.minutesReveal, value: enhancing)
+        .animation(reduceMotion ? nil : WorkspaceMotion.minutesReveal, value: markdown)
+    }
+
+    @ViewBuilder
+    private func content(_ markdown: String?) -> some View {
         if enhancing {
             VStack(spacing: 12) {
                 ProgressView()
@@ -19,8 +33,8 @@ struct EnhancedNotesView: View {
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CoastalTheme.surface)
-        } else if let md = meeting?.enhancedMD {
+            .transition(.opacity)
+        } else if let md = markdown {
             ScrollView {
                 MarkdownView(markdown: md
                     .replacingOccurrences(of: "TL;DR:", with: "## Resumo\n")
@@ -30,16 +44,17 @@ struct EnhancedNotesView: View {
                     .frame(maxWidth: 780, alignment: .leading)
                     .frame(maxWidth: .infinity)
             }
-            .background(CoastalTheme.surface)
+            .id(md)
+            .transition(WorkspaceMotion.minutesTransition)
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 32))
                     .foregroundStyle(CoastalTheme.accent)
-                Text("Transforme suas anotações em uma ata estruturada")
+                Text("Transforme suas anotações em um Resumo por IA")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(CoastalTheme.text)
-                Text("O AnotAI combina o que você anotou com a transcrição —\ndecisões, contexto técnico e plano de ação.")
+                Text("O AnotAI combina suas anotações com a transcrição para resumir os assuntos discutidos, as decisões e os próximos passos.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(CoastalTheme.secondaryText)
                     .font(.system(size: 13))
@@ -61,12 +76,12 @@ struct EnhancedNotesView: View {
                             .padding(.vertical, 8)
                             .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .disabled(settings.hasAIConfigured && !(meeting?.hasTranscript ?? false) && (meeting?.notesMD.isEmpty ?? true))
 
                     if let onSwitchToMinutesPrompt {
-                        Button("Gerar ata com qualquer IA", action: onSwitchToMinutesPrompt)
-                            .buttonStyle(.plain)
+                        Button("Usar outra IA", action: onSwitchToMinutesPrompt)
+                            .buttonStyle(.anotaiPlain)
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(CoastalTheme.infoFg)
                             .padding(.horizontal, 12)
@@ -78,7 +93,7 @@ struct EnhancedNotesView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
-            .background(CoastalTheme.surface)
+            .transition(.opacity)
         }
     }
 }

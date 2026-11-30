@@ -28,7 +28,7 @@ struct WelcomeFlowView: View {
                 VStack(alignment: .leading, spacing: 13) {
                     Label("Capture seu microfone e o áudio do Mac sem adicionar um bot à chamada.", systemImage: "mic")
                     Label("Transcreva com o Whisper no Mac ou com um provedor na nuvem.", systemImage: "text.bubble")
-                    Label("Use a transcrição e suas anotações para gerar uma ata com IA.", systemImage: "doc.text")
+                    Label("Use a transcrição e suas anotações para gerar um Resumo por IA.", systemImage: "doc.text")
                 }
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -38,7 +38,7 @@ struct WelcomeFlowView: View {
                         legacyLibrary = .legacyMuesli()
                         initialLocation = .suggested()
                     }
-                        .buttonStyle(AnotAIPrimaryButtonStyle())
+                        .buttonStyle(.anotaiPrimary)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -165,7 +165,7 @@ struct LibraryLocationForm: View {
                     Text("Preparando a pasta…").foregroundStyle(.secondary)
                 } else {
                     Button(confirmTitle, action: confirm)
-                        .buttonStyle(AnotAIPrimaryButtonStyle())
+                        .buttonStyle(.anotaiPrimary)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -230,7 +230,7 @@ struct LibraryRecoveryView: View {
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Tentar novamente") { library.refresh() }
-                    .buttonStyle(AnotAIPrimaryButtonStyle())
+                    .buttonStyle(.anotaiPrimary)
                 Button("Escolher outra pasta…") {
                     draft = LibraryLocationDraft(initial: .suggested())
                 }

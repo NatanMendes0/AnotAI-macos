@@ -100,7 +100,7 @@ final class MCPService {
                 serverInfo: MCPServerInfo(name: "anotai", version: AppVersion.current),
                 instructions: """
                 AnotAI é o assistente inteligente de reuniões para macOS.
-                Você tem acesso completo aos dados de reuniões do usuário: transcrições completas com identificação de falantes (Eu vs Outros), anotações manuais, atas aprimoradas por IA, categorias e status de gravação.
+                Você tem acesso completo aos dados de reuniões do usuário: transcrições completas com identificação de falantes (Eu vs Outros), anotações manuais, resumos por IA, categorias e status de gravação.
                 Use as ferramentas para consultar reuniões passadas, pesquisar conversas, iniciar ou parar gravações ao vivo e atualizar anotações.
                 """
             )
@@ -171,7 +171,7 @@ final class MCPService {
             ),
             MCPTool(
                 name: "get_meeting",
-                description: "Obtém todos os detalhes de uma reunião específica pelo ID (UUID ou nome da pasta) ou por título. Retorna anotações brutas, ata aprimorada gerada por IA e a transcrição na íntegra com falantes e timestamps.",
+                description: "Obtém todos os detalhes de uma reunião específica pelo ID (UUID ou nome da pasta) ou por título. Retorna anotações brutas, Resumo por IA e a transcrição na íntegra com falantes e timestamps.",
                 inputSchema: [
                     "type": "object",
                     "properties": [
@@ -183,7 +183,7 @@ final class MCPService {
             ),
             MCPTool(
                 name: "search_meetings",
-                description: "Pesquisa por palavra-chave ou frase em todo o histórico de reuniões: títulos, anotações manuais, atas aprimoradas e transcrições completas de áudio.",
+                description: "Pesquisa por palavra-chave ou frase em todo o histórico de reuniões: títulos, anotações manuais, resumos por IA e transcrições completas de áudio.",
                 inputSchema: [
                     "type": "object",
                     "properties": [
@@ -202,7 +202,7 @@ final class MCPService {
                         "title": ["type": "string", "description": "Título da reunião."],
                         "notes": ["type": "string", "description": "Anotações iniciais em Markdown."],
                         "category": ["type": "string", "description": "Nome da categoria para atribuir."],
-                        "template_id": ["type": "string", "description": "ID do modelo de ata (ex: auto, formal, 1on1, standup, brainstorm)."]
+                        "template_id": ["type": "string", "description": "ID do template do Resumo por IA (ex: auto, one_on_one, standup, weekly_sync)."]
                     ]
                 ]
             ),
@@ -221,19 +221,19 @@ final class MCPService {
             ),
             MCPTool(
                 name: "set_enhanced_notes",
-                description: "Salva a ata aprimorada por IA (enhanced.md) de uma reunião.",
+                description: "Salva o Resumo por IA (enhanced.md) de uma reunião.",
                 inputSchema: [
                     "type": "object",
                     "properties": [
                         "id": ["type": "string", "description": "ID ou nome da pasta da reunião."],
-                        "markdown": ["type": "string", "description": "Conteúdo da ata/resumo em Markdown."]
+                        "markdown": ["type": "string", "description": "Conteúdo do Resumo por IA em Markdown."]
                     ],
                     "required": ["id", "markdown"]
                 ]
             ),
             MCPTool(
                 name: "enhance_meeting",
-                description: "Aciona o mecanismo de aprimoramento por IA configurado no AnotAI (Groq, Gemini, OpenAI, Claude ou Ollama) para produzir e salvar a ata da reunião.",
+                description: "Aciona o mecanismo de aprimoramento por IA configurado no AnotAI (Groq, Gemini, OpenAI, Claude ou Ollama) para produzir e salvar o Resumo por IA da reunião.",
                 inputSchema: [
                     "type": "object",
                     "properties": [
@@ -274,7 +274,7 @@ final class MCPService {
             ),
             MCPTool(
                 name: "list_templates",
-                description: "Lista os modelos de atas disponíveis no AnotAI (ex: Formal, Daily Scrum, 1-on-1, etc.).",
+                description: "Lista os templates de Resumo por IA disponíveis no AnotAI (ex: Executivo, Standup, 1:1, etc.).",
                 inputSchema: [
                     "type": "object",
                     "properties": [:]
@@ -663,7 +663,7 @@ final class MCPService {
         store.setEnhanced(meeting.id, markdown: md)
 
         return toJSONString([
-            "message": "Ata aprimorada salva com sucesso.",
+            "message": "Resumo por IA salvo com sucesso.",
             "id": meeting.id.uuidString,
             "title": meeting.title
         ])
@@ -678,7 +678,7 @@ final class MCPService {
         guard settings.hasAIConfigured else {
             return toJSONString([
                 "status": "ai_not_configured_in_anotai",
-                "message": "Nenhum provedor de IA está configurado no aplicativo AnotAI. Você pode gerar a ata com as instruções do próprio assistente e salvá-la chamando a ferramenta 'set_enhanced_notes(id: \"\(meeting.id.uuidString)\", markdown: \"...\")'."
+                "message": "Nenhum provedor de IA está configurado no aplicativo AnotAI. Você pode gerar o Resumo por IA com as instruções do próprio assistente e salvá-lo chamando a ferramenta 'set_enhanced_notes(id: \"\(meeting.id.uuidString)\", markdown: \"...\")'."
             ])
         }
 
@@ -687,7 +687,7 @@ final class MCPService {
         store.setEnhanced(meeting.id, markdown: generated)
 
         return toJSONString([
-            "message": "Ata aprimorada gerada e salva com sucesso.",
+            "message": "Resumo por IA gerado e salvo com sucesso.",
             "id": meeting.id.uuidString,
             "title": meeting.title,
             "enhanced_notes": generated
@@ -942,7 +942,7 @@ final class MCPService {
                     md += "## Anotações\n\n\(meeting.notesMD)\n\n"
                 }
                 if let enh = meeting.enhancedMD, !enh.isEmpty {
-                    md += "## Ata Aprimorada (IA)\n\n\(enh)\n\n"
+                    md += "## Resumo por IA\n\n\(enh)\n\n"
                 }
                 if meeting.hasTranscript {
                     md += "## Transcrição Completa\n\n"
@@ -964,7 +964,7 @@ final class MCPService {
         [
             MCPPrompt(
                 name: "summarize_meeting",
-                description: "Prepara uma instrução estruturada para gerar uma ata executiva detalhada de uma reunião específica.",
+                description: "Prepara uma instrução estruturada para gerar o Resumo por IA de uma reunião específica.",
                 arguments: [
                     MCPPromptArgument(name: "meeting_id", description: "ID ou título da reunião a ser resumida.", required: true)
                 ]
@@ -1005,7 +1005,9 @@ final class MCPService {
         switch name {
         case "summarize_meeting":
             promptText = """
-            Por favor, elabore uma ata executiva clara e estruturada da seguinte reunião realizada no AnotAI:
+            Elabore um Resumo por IA claro e estruturado da seguinte reunião realizada no AnotAI.
+            Foque nos assuntos discutidos, nas conclusões, nas decisões e nos próximos passos.
+            Não inclua lista de participantes, cargos ou registro de presença. Não invente fatos, responsáveis ou prazos.
 
             # Reunião: \(meeting.title)
             Duração: \(formatClock(meeting.durationSeconds))
@@ -1019,7 +1021,8 @@ final class MCPService {
             Estrutura desejada para a resposta:
             1. **Resumo Executivo** (visão geral em 2-3 parágrafos)
             2. **Principais Discussões e Decisões** (com contexto)
-            3. **Ações e Encaminhamentos** (tabela com: Ação | Responsável | Prazo sugerido)
+            3. **Ações e Encaminhamentos** (tabela com: Ação | Responsável | Prazo)
+            Inclua responsáveis e prazos somente quando mencionados. Para dados ausentes, use "Não informado".
             """
 
         case "extract_action_items":

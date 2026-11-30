@@ -1,58 +1,49 @@
 import SwiftUI
 
-/// The rough-notes pad. Local draft state so typing stays smooth while the
-/// transcript updates behind it; saves debounced.
+/// Shared rough notes, including the floating pad. The store publishes edits
+/// immediately and debounces disk writes for every editor together.
 struct NotesEditor: View {
     @EnvironmentObject private var store: MeetingStore
     let meetingID: UUID
+    var compact = false
+    var focusOnAppear = false
+    var placeholder = "Faça suas anotações rápidas aqui durante a reunião. Tópicos, palavras-chave, decisões...\nSuas anotações ajudam a orientar o Resumo por IA da reunião."
+    @FocusState private var isFocused: Bool
 
-    @State private var draft = ""
-    @State private var loaded = false
-    @State private var library: URL?
-    @State private var saveTask: Task<Void, Never>?
+    private var text: Binding<String> {
+        Binding(
+            get: { store.meeting(meetingID)?.notesMD ?? "" },
+            set: { store.editNotes(meetingID, notes: $0) }
+        )
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            TextEditor(text: $draft)
-                .font(.system(size: 14, weight: .regular))
+            TextEditor(text: text)
+                .focused($isFocused)
+                .font(.system(size: compact ? 13 : 14, weight: .regular))
                 .lineSpacing(4)
                 .foregroundStyle(CoastalTheme.text)
                 .scrollContentBackground(.hidden)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
+                .padding(.horizontal, compact ? 10 : 20)
+                .padding(.vertical, compact ? 8 : 16)
 
-            if draft.isEmpty {
-                Text("Faça suas anotações rápidas aqui durante a reunião. Tópicos, palavras-chave, decisões...\nO AnotAI expande tudo com a transcrição ao finalizar ou ao clicar em Aprimorar.")
+            if text.wrappedValue.isEmpty {
+                Text(placeholder)
                     .foregroundStyle(CoastalTheme.faintText)
-                    .font(.system(size: 14))
-                    .padding(.horizontal, 25)
-                    .padding(.vertical, 24)
+                    .font(.system(size: compact ? 13 : 14))
+                    .padding(.horizontal, compact ? 15 : 25)
+                    .padding(.vertical, compact ? 16 : 24)
                     .allowsHitTesting(false)
             }
         }
         .background(CoastalTheme.surface)
-        .onAppear {
-            if !loaded {
-                draft = store.meeting(meetingID)?.notesMD ?? ""
-                library = store.baseDir
-                loaded = true
-            }
-        }
-        .onChange(of: draft) { _, newValue in
-            guard loaded else { return }
-            saveTask?.cancel()
-            saveTask = Task {
-                try? await Task.sleep(nanoseconds: 600_000_000)
-                guard !Task.isCancelled else { return }
-                if library == store.baseDir { store.updateNotes(meetingID, notes: newValue) }
-            }
-        }
+        .onAppear { if focusOnAppear { isFocused = true } }
         .onReceive(NotificationCenter.default.publisher(for: .flushMeetingNotes)) { _ in flushDraft() }
         .onDisappear(perform: flushDraft)
     }
 
     private func flushDraft() {
-        saveTask?.cancel()
-        if loaded, library == store.baseDir { store.updateNotes(meetingID, notes: draft) }
+        store.flushNotes(for: meetingID)
     }
 }

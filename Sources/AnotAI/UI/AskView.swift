@@ -11,6 +11,7 @@ struct AskView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var fieldFocused: Bool
 
     let meetingID: UUID
@@ -43,7 +44,7 @@ struct AskView: View {
                         NSApp.activate(ignoringOtherApps: true)
                         openWindow(id: "settings")
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.anotaiLink)
                 }
 
                 HStack(alignment: .bottom, spacing: 9) {
@@ -78,9 +79,8 @@ struct AskView: View {
                             .foregroundStyle(CoastalTheme.btnInkFg)
                             .frame(width: 34, height: 34)
                             .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
-                            .opacity(canSend && hasQuestion ? 1 : 0.4)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .keyboardShortcut(.return, modifiers: .command)
                     .help("Enviar pergunta (⌘↩)")
                     .disabled(!isActive || !canSend || !hasQuestion)
@@ -127,12 +127,18 @@ struct AskView: View {
                 .padding(14)
             }
             .defaultScrollAnchor(messages.isEmpty ? .top : .bottom)
-            .onChange(of: messages.count) { _, _ in
-                proxy.scrollTo(endOfConversation, anchor: .bottom)
+            .onChange(of: messages.last?.id) { _, _ in
+                scrollToLatest(using: proxy)
             }
             .onChange(of: chat.thinking) { _, _ in
-                proxy.scrollTo(endOfConversation, anchor: .bottom)
+                scrollToLatest(using: proxy)
             }
+        }
+    }
+
+    private func scrollToLatest(using proxy: ScrollViewProxy) {
+        withAnimation(reduceMotion || !isActive ? nil : WorkspaceMotion.content) {
+            proxy.scrollTo(endOfConversation, anchor: .bottom)
         }
     }
 
@@ -181,7 +187,7 @@ struct AskView: View {
                         .allowsHitTesting(false)
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiPlain)
     }
 
     private func send(custom: String? = nil) {

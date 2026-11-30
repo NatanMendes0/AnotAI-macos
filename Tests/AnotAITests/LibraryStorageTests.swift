@@ -54,7 +54,7 @@ import Testing
         let categoryData = try JSONEncoder().encode([category])
         try categoryData.write(to: legacy.categories)
 
-        let meeting = Meeting(title: "Histórico", notesMD: "Rascunho", enhancedMD: "Ata",
+        let meeting = Meeting(title: "Histórico", notesMD: "Rascunho", enhancedMD: "Resumo por IA",
                               transcript: [TranscriptSegment(speaker: .me, start: 0, end: 1, text: "Olá")],
                               folderName: "primeira", categoryID: category.id)
         let oldFolder = try write(meeting, into: cloud)

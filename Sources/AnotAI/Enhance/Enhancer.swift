@@ -84,7 +84,7 @@ final class Enhancer {
         Título da reunião: \(meeting.title)
         Data: \(df.string(from: meeting.createdAt))
         Duração: \(formatClock(meeting.durationSeconds))
-        Modelo de ata: \(template.name)
+        Template do Resumo: \(template.name)
         Seções obrigatórias a produzir (use exatamente estes títulos como H2 ##):
         \(template.promptBlock)
 
@@ -105,7 +105,7 @@ final class Enhancer {
         var context = "Reunião: \(meeting.title)\n"
         if !meeting.notesMD.isEmpty { context += "\nAnotações:\n\(meeting.notesMD)\n" }
         if let enhanced = meeting.enhancedMD, !enhanced.isEmpty {
-            context += "\nAta aprimorada:\n\(enhanced)\n"
+            context += "\nResumo por IA:\n\(enhanced)\n"
         }
         context += "\nTranscrição:\n\(transcript.isEmpty ? "(sem transcrição)" : transcript)"
 
@@ -167,17 +167,18 @@ final class Enhancer {
     // MARK: - Static Prompts & Formatters
 
     static let enhanceSystemPrompt = """
-    Você é um especialista em atas e anotações executivas de reuniões.
+    Você transforma anotações e transcrições em resumos objetivos de reuniões.
     Você recebe as anotações rápidas do usuário mais a transcrição em tempo real da reunião.
     Produza anotações de reunião limpas, objetivas e estruturadas em Markdown, em português brasileiro.
 
     Regras:
     - As notas rápidas do usuário são âncoras essenciais: tudo o que foi anotado deve constar no documento, expandido com os detalhes da transcrição. Se algo anotado não tiver correspondência clara na transcrição, mantenha como foi escrito.
     - Extraia os tópicos mais importantes, o contexto técnico e as discussões relevantes.
+    - Foque no conteúdo discutido, nas conclusões, nas decisões e nos próximos passos. Não inclua lista de participantes, cargos ou registro de presença, mesmo se o template sugerir essas seções.
     - Registre decisões e deliberações com clareza.
-    - Ações e tarefas devem especificar responsáveis e prazos/momentos sempre que mencionados (use caixas de seleção `- [ ]` ou tabela Markdown `| Ação / Tarefa | Responsável | Prazo / Momento |`).
+    - Ações e tarefas devem especificar responsáveis e prazos/momentos somente quando mencionados (use caixas de seleção `- [ ]` ou tabela Markdown `| Ação / Tarefa | Responsável | Prazo / Momento |`). Se a tabela exigir um dado ausente, escreva "Não informado".
     - Nunca invente fatos, nomes, prazos ou números que não foram ditos na reunião.
-    - Seja específico: cite nomes de pessoas, sistemas, ferramentas e prazos. Prefira tópicos (bullet points) objetivos em vez de longos blocos de texto.
+    - Seja específico sobre sistemas, ferramentas e detalhes discutidos. Cite pessoas apenas quando necessário para explicar uma decisão ou uma ação mencionada. Prefira tópicos (bullet points) objetivos em vez de longos blocos de texto.
     - Use exatamente os títulos de seção fornecidos como H2 (##) em Markdown. Omita uma seção apenas se realmente não houver nada referente a ela.
     - Não use travessões longos nem prefácios. Responda apenas com o Markdown gerado.
     """
@@ -268,7 +269,9 @@ final class Enhancer {
             : meeting.notesMD.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return """
-        Gere uma ata executiva em Markdown com base nas anotações e na transcrição abaixo.
+        Gere um Resumo por IA em Markdown com base nas anotações e na transcrição abaixo.
+        Foque nos assuntos discutidos, nas conclusões, nas decisões e nos próximos passos.
+        Não inclua lista de participantes, cargos ou registro de presença. Não invente fatos, responsáveis ou prazos.
 
         ### Metadados da Reunião:
         - **Título:** \(meeting.title)
@@ -282,20 +285,18 @@ final class Enhancer {
         \(transcricao)
 
         ---
-        ### Estrutura da ata:
+        ### Estrutura do Resumo por IA:
         1. **Frontmatter YAML (início do documento):**
         ```yaml
         ---
         tipo: reuniao
         data: \(dateIso)
         duracao: "\(duracaoStr)"
-        participantes:
-          - "Participante"
-        tags: [reuniao/executiva]
+        tags: [reuniao/resumo]
         ---
         ```
         2. **Cabeçalho:**
-        - `# 📋 Ata Executiva: \(meeting.title)`
+        - `# 📋 Resumo por IA: \(meeting.title)`
         - `> 📅 **Data:** \(dateStr) · ⏱️ **Duração:** \(duracaoStr)`
         - `---`
 
@@ -305,12 +306,12 @@ final class Enhancer {
         4. **## 💡 Deliberações e Discussão Técnica:**
         - Tópicos numerados (`### 1. [Tema / Assunto]`) contendo:
           - `- **Contexto Técnico:**` O que foi discutido em detalhes.
-          - `- **Status/Decisão:**` O que foi formalmente acordado ou definido.
+          - `- **Status/Decisão:**` O que foi concluído, acordado ou definido.
 
         5. **## 🎯 Plano de Ação:**
         - Tabela Markdown estruturada exatamente com as colunas:
         `| Ação / Tarefa | Responsável | Prazo / Momento |`
-        (Cada ação deve ter um responsável e prazo inferidos da conversa).
+        (Inclua responsáveis e prazos somente quando mencionados. Para dados ausentes, use "Não informado".)
         """
     }
 

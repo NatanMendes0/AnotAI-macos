@@ -65,6 +65,8 @@ final class RecordingSession {
             captureID = nil
             pendingMicLevel = 0
             pendingSysLevel = 0
+            lastMicLevelSample = .distantPast
+            lastSysLevelSample = .distantPast
             lastLevelPublish = .distantPast
         }
     }
@@ -154,13 +156,23 @@ final class RecordingSession {
     private var lastLevelPublish = Date.distantPast
     private var pendingMicLevel: Float = 0
     private var pendingSysLevel: Float = 0
+    private var lastMicLevelSample = Date.distantPast
+    private var lastSysLevelSample = Date.distantPast
 
     private func publishLevels(mic: [Int16]? = nil, sys: [Int16]? = nil) {
-        if let mic { pendingMicLevel = Float(min(1.0, AudioMath.rms(mic) / 6000)) }
-        if let sys { pendingSysLevel = Float(min(1.0, AudioMath.rms(sys) / 6000)) }
         let now = Date()
+        if let mic {
+            pendingMicLevel = Float(min(1.0, AudioMath.rms(mic) / 6000))
+            lastMicLevelSample = now
+        }
+        if let sys {
+            pendingSysLevel = Float(min(1.0, AudioMath.rms(sys) / 6000))
+            lastSysLevelSample = now
+        }
         guard now.timeIntervalSince(lastLevelPublish) > 0.1 else { return }
         lastLevelPublish = now
+        if now.timeIntervalSince(lastMicLevelSample) > AudioLevelHistory.staleTolerance { pendingMicLevel = 0 }
+        if now.timeIntervalSince(lastSysLevelSample) > AudioLevelHistory.staleTolerance { pendingSysLevel = 0 }
         onLevels?(pendingMicLevel, pendingSysLevel)
     }
 }
