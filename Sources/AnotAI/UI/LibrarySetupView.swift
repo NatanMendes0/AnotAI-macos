@@ -186,7 +186,6 @@ struct LibraryLocationForm: View {
         }
         .frame(width: UIScale.dimension(490, scale: uiScale, min: 460, max: 720))
         .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) * 0.85)
-        .fixedSize(horizontal: false, vertical: true)
         .background(CoastalTheme.background)
         .task {
             if openPickerInitially {

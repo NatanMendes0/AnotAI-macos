@@ -126,4 +126,48 @@ struct UIScaleTests {
         #expect(zoomedSize.width >= 760)
         #expect(zoomedSize.height >= 580)
     }
+
+    @Test func meetingSplitViewInspectorLimitsNeverStarveAtDoubleScale() {
+        let minWinLimits = MeetingSplitView<EmptyView, EmptyView>.inspectorLimits(
+            totalWidth: 570,
+            dividerWidth: 12,
+            scale: 2.0
+        )
+        #expect(minWinLimits.lowerBound < minWinLimits.upperBound)
+        #expect(minWinLimits.upperBound >= 250)
+
+        let defaultWinLimits = MeetingSplitView<EmptyView, EmptyView>.inspectorLimits(
+            totalWidth: 790,
+            dividerWidth: 12,
+            scale: 2.0
+        )
+        #expect(defaultWinLimits.lowerBound < defaultWinLimits.upperBound)
+        #expect(defaultWinLimits.upperBound >= 380)
+    }
+
+    @Test func libraryLocationFormFitsWithinMinimumWindowHeightAtDoubleScale() async {
+        await MainActor.run {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("anotai-uiscale-test-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+            let store = MeetingStore(baseDir: tmpDir)
+            let recorder = RecordingController(store: store, settings: AppSettings())
+            let library = LibraryController(store: store, recorder: recorder)
+
+            let view = LibraryLocationForm(
+                mode: .onboarding,
+                initial: .suggested(),
+                source: LibrarySource(root: tmpDir),
+                close: {}
+            )
+            .environmentObject(library)
+            .environmentObject(store)
+            .environment(\.uiScale, 2.0)
+
+            let controller = NSHostingController(rootView: view)
+            let fitted = controller.sizeThatFits(in: CGSize(width: 720, height: 620))
+            #expect(fitted.height <= 620)
+            #expect(fitted.height >= 200)
+        }
+    }
 }

@@ -397,44 +397,25 @@ struct MeetingDetailView: View {
 
     private func inspector(_ m: Meeting) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                ForEach(InspectorTab.allCases, id: \.self) { item in
-                    Button {
-                        inspectorTab = item
-                    } label: {
-                        Text(item.rawValue)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(maxWidth: .infinity)
-                            .anotaiTab(isSelected: inspectorTab == item)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    ForEach(InspectorTab.allCases, id: \.self) { item in
+                        inspectorTabButton(item, fixedWidth: true)
                     }
-                    .buttonStyle(.anotaiPlain)
-                    .accessibilityAddTraits(inspectorTab == item ? .isSelected : [])
+                    retranscribeButton(m)
                 }
-                if !recorder.isRecording && m.hasTranscript {
-                    Button {
-                        recorder.retranscribe(meetingID: meetingID)
-                        recorder.showToast("Retranscrição local iniciada…")
-                    } label: {
-                        Label("Retranscrever", systemImage: "arrow.clockwise")
-                            .labelStyle(.iconOnly)
-                            .anotaiFont(size: 12, weight: .medium)
-                            .foregroundStyle(CoastalTheme.secondaryText)
-                            .frame(
-                                width: UIScale.dimension(28, scale: uiScale, min: 26, max: 44),
-                                height: UIScale.dimension(28, scale: uiScale, min: 26, max: 44)
-                            )
-                            .contentShape(Rectangle())
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        inspectorTabButton(.transcript, fixedWidth: false)
+                        retranscribeButton(m)
                     }
-                    .buttonStyle(.anotaiPlain)
-                    .help("Retranscrever")
-                    .opacity(inspectorTab == .transcript ? 1 : 0)
-                    .allowsHitTesting(inspectorTab == .transcript)
-                    .accessibilityHidden(inspectorTab != .transcript)
-                    .disabled(inspectorTab != .transcript)
+                    inspectorTabButton(.ask, fixedWidth: false)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(CoastalTheme.surfaceSoft)
             .animation(reduceMotion ? nil : WorkspaceMotion.content, value: inspectorTab)
 
@@ -455,6 +436,47 @@ struct MeetingDetailView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(reduceMotion ? nil : WorkspaceMotion.content, value: inspectorTab)
+        }
+    }
+
+    private func inspectorTabButton(_ item: InspectorTab, fixedWidth: Bool) -> some View {
+        Button {
+            inspectorTab = item
+        } label: {
+            Text(item.rawValue)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: fixedWidth, vertical: false)
+                .frame(maxWidth: .infinity)
+                .anotaiTab(isSelected: inspectorTab == item)
+        }
+        .buttonStyle(.anotaiPlain)
+        .accessibilityAddTraits(inspectorTab == item ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func retranscribeButton(_ m: Meeting) -> some View {
+        if !recorder.isRecording && m.hasTranscript {
+            Button {
+                recorder.retranscribe(meetingID: meetingID)
+                recorder.showToast("Retranscrição local iniciada…")
+            } label: {
+                Label("Retranscrever", systemImage: "arrow.clockwise")
+                    .labelStyle(.iconOnly)
+                    .anotaiFont(size: 12, weight: .medium)
+                    .foregroundStyle(CoastalTheme.secondaryText)
+                    .frame(
+                        width: UIScale.dimension(28, scale: uiScale, min: 26, max: 44),
+                        height: UIScale.dimension(28, scale: uiScale, min: 26, max: 44)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.anotaiPlain)
+            .help("Retranscrever")
+            .opacity(inspectorTab == .transcript ? 1 : 0)
+            .allowsHitTesting(inspectorTab == .transcript)
+            .accessibilityHidden(inspectorTab != .transcript)
+            .disabled(inspectorTab != .transcript)
         }
     }
 

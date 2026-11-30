@@ -14,10 +14,17 @@ struct MeetingSplitView<Notes: View, Inspector: View>: View {
     private let dividerWidth: CGFloat = 12
 
     static func inspectorLimits(totalWidth: CGFloat, dividerWidth: CGFloat, scale: Double) -> ClosedRange<CGFloat> {
-        let minNotes = UIScale.dimension(345, scale: scale, min: 300, max: 460)
-        let minInspector = UIScale.dimension(273, scale: scale, min: 240, max: 380)
+        let available = max(0, totalWidth - dividerWidth)
+        let baseMinNotes: CGFloat = 345
+        let baseMinInspector: CGFloat = 273
         let maxInspector = UIScale.dimension(635, scale: scale, min: 560, max: 760)
-        let maximum = min(maxInspector, max(0, totalWidth - dividerWidth - minNotes))
+        let minNotes = available >= baseMinNotes + baseMinInspector
+            ? baseMinNotes
+            : (available * 0.48).rounded(.down)
+        let minInspector = available >= baseMinNotes + baseMinInspector
+            ? baseMinInspector
+            : (available * 0.38).rounded(.down)
+        let maximum = min(maxInspector, max(0, available - minNotes))
         return min(minInspector, maximum)...maximum
     }
 
