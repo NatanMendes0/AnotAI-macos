@@ -19,21 +19,24 @@ flowchart LR
     D --> E[Transcrição\ncom identificação das fontes]
     F[✍️ Notas rápidas] --> G[✨ Aprimorar]
     E --> G
-    G -->|Provedor de IA escolhido| H[Ata organizada\n+ decisões e ações]
+    G -->|Provedor de IA escolhido| H[Resumo por IA\n+ decisões e ações]
     E --> I[💬 Perguntar\nà reunião]
 ```
 
 - **Sem bot na chamada.** O áudio do sistema é capturado pelo macOS via ScreenCaptureKit. Assim, o AnotAI pode funcionar com Zoom, Meet, Teams, Slack e outras chamadas que reproduzam áudio no Mac.
 - **Separação das fontes de áudio.** O microfone e o áudio do sistema são capturados em fluxos separados e identificados na transcrição.
-- **Privacidade visível durante a gravação.** O aviso informa se a captura está configurada para microfone e áudio do sistema ou somente microfone, se a transcrição é local ou usa um serviço na nuvem, se há fallback local e se a ata automática enviará texto para uma IA. O AnotAI captura áudio, **não grava nem salva vídeo da tela**.
-- **Categorias de reuniões.** Crie quantas categorias quiser, mova reuniões entre elas, recolha ou expanda cada categoria e use o botão **+** para criar e começar uma gravação diretamente nela.
+- **Privacidade visível durante a gravação.** O aviso informa se a captura está configurada para microfone e áudio do sistema ou somente microfone, se a transcrição é local ou usa um serviço na nuvem, se há fallback local e se o Resumo por IA automático enviará texto para uma IA. O AnotAI captura áudio, **não grava nem salva vídeo da tela**.
+- **Categorias de reuniões.** Crie quantas categorias quiser, mova reuniões entre elas, recolha ou expanda cada categoria e inicie gravações em uma categoria pelo menu **⋯** ao lado de **+ Nova reunião**.
 - **Arquivos acessíveis.** Cada reunião é armazenada em uma pasta com `meeting.json`, `notes.md`, `transcript.md`, `enhanced.md` e, quando gravados, `mic.wav` e `system.wav`. Seus dados não ficam presos a um formato proprietário.
 
 ## Organização e transcrição
 
 - **Organização flexível:** categorias podem ser criadas, renomeadas e excluídas. Excluir uma categoria não apaga as reuniões; elas passam para **Sem categoria**.
 - **Barra lateral mais compacta:** cada categoria pode ser recolhida ou expandida individualmente. O estado fica salvo entre execuções do app; durante uma busca, as categorias com resultados se expandem para mostrar as reuniões encontradas.
-- **Gravação rápida por categoria:** o botão **+** ao lado de uma categoria cria uma reunião associada a ela e inicia a gravação usando as opções de captura configuradas.
+- **Gravação rápida por categoria:** abra **⋯** ao lado de **+ Nova reunião** e escolha a categoria na seção **Gravar em categoria** para iniciar a gravação usando as opções de captura configuradas. Você também pode abrir o menu **⋯** da categoria e escolher **gravar aqui**.
+- **Tela inicial:** clique no nome **AnotAI**, no topo da barra lateral, para conferir a captura, a transcrição e a pasta de destino. O botão **+ Nova reunião** centraliza a criação de reuniões.
+- **Controle flutuante:** ao gravar, um pin arrastável aparece sobre as outras janelas, com ícones para pausar ou retomar, parar e abrir as anotações rápidas. O bloco pop-up compartilha as notas da reunião e salva automaticamente, inclusive ao fechar ou parar. Você pode ativar ou desativar o pin em **Configurações → Gravação**.
+- **Visualizadores de áudio:** microfone e computador têm ondas de barras verticais em azul, alimentadas pelo áudio de cada fonte. Os visualizadores aparecem na barra da reunião e em versão compacta no pin; na pausa e no silêncio, as barras ficam baixas.
 - **Categoria por reunião:** escolha ou altere a categoria nos detalhes da reunião ou pelo menu de contexto na barra lateral.
 - **Aviso técnico de privacidade:** durante a gravação, o AnotAI informa o destino do áudio e do texto conforme as configurações ativas. Desativar o lembrete personalizado não oculta esse aviso.
 - **Transcrição local ou na nuvem:** escolha Whisper local ou os serviços de STT compatíveis. Com a transcrição na nuvem, trechos de áudio são enviados ao provedor selecionado; o Whisper local pode servir como fallback, se estiver instalado e configurado.
@@ -53,7 +56,7 @@ cd AnotAI-macos
 make run
 ```
 
-Na primeira abertura, o AnotAI apresenta a gravação, a transcrição e as atas, e pede que você confirme onde salvar as reuniões. O destino inicial é `iCloud Drive/AnotAI/meetings` quando o iCloud Drive estiver acessível. Caso contrário, o app oferece `~/Library/Application Support/AnotAI/Library/meetings`. Ao escolher outra pasta, o destino é a subpasta `AnotAI/meetings` dentro dela.
+Na primeira abertura, o AnotAI apresenta a gravação, a transcrição e o Resumo por IA, e pede que você confirme onde salvar as reuniões. O destino inicial é `iCloud Drive/AnotAI/meetings` quando o iCloud Drive estiver acessível. Caso contrário, o app oferece `~/Library/Application Support/AnotAI/Library/meetings`. Ao escolher outra pasta, o destino é a subpasta `AnotAI/meetings` dentro dela.
 
 Se já usava o Muesli, você pode copiar o histórico na primeira abertura. Se escolher salvar as reuniões no iCloud Drive, o macOS sincroniza os arquivos com a sua conta. O AnotAI tem permissões, ajustes e chaves próprios.
 
@@ -69,13 +72,13 @@ Você pode gravar e anotar assim que liberar o microfone. Para transcrever, esco
 
 Durante a gravação, o aviso técnico mostra o comportamento configurado para captura, transcrição, fallback e aprimoramento automático. Não é criado arquivo de vídeo.
 
-Fluxo básico: clique em **+ Nova reunião**, converse e anote os pontos importantes, clique em **Parar gravação** e use **✨ Aprimorar** para gerar uma ata — ou deixe o aprimoramento automático ativado nas configurações.
+Fluxo básico: clique em **+ Nova reunião**, converse e anote os pontos importantes, clique em **Parar gravação** e use **✨ Aprimorar** para gerar o **Resumo por IA** — ou deixe o aprimoramento automático ativado nas configurações.
 
 ## Dicas de uso
 
-- **Gere uma ata com qualquer IA.** Abra a aba **Prompt para ata** e selecione **Copiar prompt e transcrição** para colar as instruções, anotações e a transcrição disponível na IA de sua preferência.
+- **Gere um Resumo por IA.** Abra a aba **Prompt para Resumo por IA** e selecione **Copiar prompt e transcrição** para colar as instruções, anotações e a transcrição disponível na IA de sua preferência.
 - **Faça notas rápidas, sem se preocupar com a forma.** Anotações como `rever preço — Ana cuida do redesign` já ajudam: a transcrição fornece o contexto e suas notas destacam o que importa.
-- **Use modelos de ata.** Modelos como Auto, 1:1, Vendas, Stand-up, Entrevista e Brainstorm mudam a estrutura do texto aprimorado. Selecione um deles no cabeçalho da reunião.
+- **Escolha o Template do Resumo.** Os templates Executivo, 1:1, Standup, Alinhamento Semanal, Comercial e Entrevista mudam a estrutura do Resumo por IA. Selecione um deles no cabeçalho da reunião.
 - **Prefira fones de ouvido.** O cancelamento de eco ajuda a evitar que o áudio dos outros participantes volte pelo microfone. Fones melhoram ainda mais a separação das fontes.
 - **Transcreva novamente a partir do áudio.** No menu **⋯**, você pode reprocessar os arquivos de áudio com Whisper local — por exemplo, depois de trocar o modelo ou se a transcrição não tiver sido concluída.
 - **Pergunte sobre uma reunião.** Selecione **Perguntar à IA** ao lado de **Transcrição** no painel direito. As respostas usam as notas e a transcrição da reunião. Arraste o divisor ao lado das notas para ajustar a largura do painel.
@@ -227,9 +230,9 @@ O AnotAI gera automaticamente uma especificação OpenAPI 3.0 completa para toda
 | `search_meetings` | Busca textual em títulos, notas, transcrições e resumos das reuniões. |
 | `get_meeting_transcript` | Retorna a transcrição completa com marcações de tempo e identificação de oradores (Eu / Outros). |
 | `get_meeting_notes` | Retorna as notas rápidas anotadas pelo usuário durante a reunião. |
-| `get_meeting_enhanced` | Retorna a ata aprimorada gerada por IA (decisões, tópicos, próximos passos). |
+| `get_meeting_enhanced` | Retorna o Resumo por IA (decisões, tópicos, próximos passos). |
 | `update_meeting_notes` | Atualiza ou acrescenta novas anotações rápidas a uma reunião existente. |
-| `update_meeting_enhanced` | Salva uma nova versão ou edição da ata estruturada. |
+| `update_meeting_enhanced` | Salva uma nova versão ou edição do Resumo por IA. |
 | `list_categories` | Lista todas as categorias de reuniões configuradas. |
 | `create_category` | Cria uma nova categoria no AnotAI com cor e ícone. |
 | `set_meeting_category` | Associa uma reunião a uma categoria específica. |
@@ -264,7 +267,7 @@ O AnotAI gera automaticamente uma especificação OpenAPI 3.0 completa para toda
 - Integração com Calendário (EventKit): identificar reuniões e iniciar ou nomear gravações automaticamente
 - Importação de reuniões do Granola
 - Busca e conversa entre várias reuniões
-- Aprimoramento em streaming, com a ata sendo atualizada enquanto é gerada
+- Aprimoramento em streaming, com o Resumo por IA sendo atualizado enquanto é gerado
 - Assinatura e notarização oficiais para as versões distribuídas
 - Suporte a Windows/Linux… talvez em uma contribuição da comunidade 🙂
 

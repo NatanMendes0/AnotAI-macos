@@ -74,7 +74,7 @@ struct SetupSheet: View {
                     SetupRow(
                         done: s.aiReady,
                         title: "IA para aprimoramento (opcional)",
-                        detail: "Configure um provedor local ou na nuvem para gerar atas e fazer perguntas sobre a reunião.",
+                        detail: "Configure um provedor local ou na nuvem para gerar o Resumo por IA e fazer perguntas sobre a reunião.",
                         actionLabel: "Abrir Ajustes de IA"
                     ) {
                         openAISettings()
@@ -89,7 +89,7 @@ struct SetupSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Concluir") { dismiss() }
-                    .buttonStyle(AnotAIPrimaryButtonStyle())
+                    .buttonStyle(.anotaiPrimary)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 16)

@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject private var updateChecker: UpdateChecker
     @EnvironmentObject private var templateStore: TemplateStore
     @EnvironmentObject private var mcpManager: MCPServerManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @AppStorage("settingsSelectedTab") private var selectedTabRaw: String = SettingsTab.ai.rawValue
 
@@ -63,7 +64,7 @@ struct SettingsView: View {
 
                 ForEach(SettingsTab.allCases) { tab in
                     Button {
-                        selectedTabRaw = tab.rawValue
+                        selectedTab = tab
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: tab.icon)
@@ -88,7 +89,8 @@ struct SettingsView: View {
                         )
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
+                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 }
 
                 Spacer()
@@ -101,31 +103,42 @@ struct SettingsView: View {
             .padding(12)
             .frame(width: 186)
             .background(CoastalTheme.surfaceSoft)
+            .animation(reduceMotion ? nil : WorkspaceMotion.content, value: selectedTab)
 
             Rectangle().fill(CoastalTheme.separator).frame(width: 1)
 
             GeometryReader { pane in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        switch selectedTab {
-                        case .general: GeneralSettingsTab()
-                        case .transcription: TranscriptionSettingsTab()
-                        case .ai: AISettingsTab()
-                        case .templates: TemplatesSettingsTab()
-                        case .recording: RecordingSettingsTab()
-                        case .mcp: MCPSettingsTab()
-                        case .updates: UpdatesSettingsTab()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(22)
-                    .frame(width: pane.size.width)
+                ZStack {
+                    sectionScrollView(width: pane.size.width)
+                        .id(selectedTab)
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
                 .frame(width: pane.size.width, height: pane.size.height)
+                .clipped()
                 .background(CoastalTheme.background)
+                .animation(reduceMotion ? nil : WorkspaceMotion.content, value: selectedTab)
             }
         }
         .frame(width: 760, height: 580)
+    }
+
+    private func sectionScrollView(width: CGFloat) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                switch selectedTab {
+                case .general: GeneralSettingsTab()
+                case .transcription: TranscriptionSettingsTab()
+                case .ai: AISettingsTab()
+                case .templates: TemplatesSettingsTab()
+                case .recording: RecordingSettingsTab()
+                case .mcp: MCPSettingsTab()
+                case .updates: UpdatesSettingsTab()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+            .frame(width: width)
+        }
     }
 }
 
@@ -167,7 +180,7 @@ private struct GeneralSettingsTab: View {
                     Text("Aprimorar e gerar título automaticamente ao parar a gravação")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(CoastalTheme.text)
-                    Text("Assim que os últimos blocos do Whisper terminarem, a IA gera a ata estruturada e renomeia a reunião.")
+                    Text("Assim que os últimos blocos do Whisper terminarem, a IA gera o Resumo por IA e renomeia a reunião.")
                         .font(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
@@ -352,7 +365,7 @@ private struct TranscriptionSettingsTab: View {
                             Button(loadingOrModels ? "Buscando…" : "Listar modelos") {
                                 loadOpenRouterModels()
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.anotaiPlain)
                             .font(.caption)
                             .foregroundStyle(CoastalTheme.infoFg)
                             .disabled(loadingOrModels)
@@ -503,6 +516,13 @@ private struct TranscriptionSettingsTab: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(CoastalTheme.text)
 
+            if settings.modelURL == nil {
+                Label("O modelo selecionado não está instalado. Baixe um modelo abaixo para usar a transcrição local.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(CoastalTheme.danger)
+            }
+
             ForEach(WhisperModelInfo.catalog) { model in
                 let isHere = installed.contains(model.id)
                 let isSelected = settings.modelFileName == model.id
@@ -512,10 +532,10 @@ private struct TranscriptionSettingsTab: View {
                     Button {
                         if isHere { settings.modelFileName = model.id }
                     } label: {
-                        Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                        Image(systemName: isSelected && isHere ? "largecircle.fill.circle" : "circle")
                             .foregroundStyle(isHere ? (isSelected ? CoastalTheme.accent : CoastalTheme.secondaryText) : CoastalTheme.faintText)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .disabled(!isHere)
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -550,7 +570,7 @@ private struct TranscriptionSettingsTab: View {
                             Image(systemName: "trash")
                                 .foregroundStyle(CoastalTheme.danger)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.anotaiPlain)
                     } else {
                         Button("Baixar") {
                             downloader.download(model, to: settings.modelsDir)
@@ -897,6 +917,7 @@ private struct ProviderCard<Content: View>: View {
 }
 
 private struct MultiKeyEditor: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var keys: [String]
     let placeholder: String
     @State private var reveal = false
@@ -908,10 +929,14 @@ private struct MultiKeyEditor: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(CoastalTheme.secondaryText)
                 Spacer()
-                Button(reveal ? "Ocultar" : "Mostrar") {
+                Button {
                     reveal.toggle()
+                } label: {
+                    Text(reveal ? "Ocultar" : "Mostrar")
+                        .contentTransition(.opacity)
+                        .animation(reduceMotion ? nil : WorkspaceMotion.content, value: reveal)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.anotaiPlain)
                 .font(.caption)
                 .foregroundStyle(CoastalTheme.infoFg)
             }
@@ -940,7 +965,7 @@ private struct MultiKeyEditor: View {
                             Image(systemName: "minus.circle")
                                 .foregroundStyle(CoastalTheme.danger)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.anotaiPlain)
                         .help("Remover chave")
                     }
                 }
@@ -956,7 +981,7 @@ private struct MultiKeyEditor: View {
                 Label("Adicionar outra chave de API", systemImage: "plus.circle")
                     .font(.caption.weight(.medium))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.anotaiPlain)
             .foregroundStyle(CoastalTheme.accent)
             .padding(.top, 2)
         }
@@ -997,7 +1022,7 @@ private struct PresetChip: View {
                 .background(active ? CoastalTheme.btnInkBg : CoastalTheme.surfaceSoft, in: Capsule())
                 .overlay(Capsule().stroke(CoastalTheme.separator, lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiPlain)
     }
 }
 
@@ -1054,7 +1079,7 @@ private struct TemplatesSettingsTab: View {
                         } label: {
                             Image(systemName: "trash").foregroundStyle(CoastalTheme.danger)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.anotaiPlain)
                     }
                 }
             }
@@ -1115,6 +1140,20 @@ private struct RecordingSettingsTab: View {
         Text("Gravação e Áudio")
             .font(.title3.weight(.bold))
             .foregroundStyle(CoastalTheme.text)
+
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $settings.showFloatingRecordingControls) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mostrar controle flutuante durante a gravação")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(CoastalTheme.text)
+                    Text("Pause, pare e faça anotações rápidas sobre as outras janelas. Arraste o controle para posicioná-lo na tela.")
+                        .font(.caption)
+                        .foregroundStyle(CoastalTheme.secondaryText)
+                }
+            }
+        }
+        .anotaiCard()
 
         VStack(alignment: .leading, spacing: 12) {
             Toggle(isOn: $settings.captureSystemAudio) {
@@ -1276,6 +1315,7 @@ private struct UpdatesSettingsTab: View {
 private struct MCPSettingsTab: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var mcpManager: MCPServerManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selectedGuide: Int = 0
     @State private var showToken: Bool = false
@@ -1327,7 +1367,7 @@ private struct MCPSettingsTab: View {
                     Button("Reiniciar") {
                         mcpManager.restart()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.anotaiStandard)
                     .controlSize(.small)
                 }
             }
@@ -1424,21 +1464,24 @@ private struct MCPSettingsTab: View {
                             showToken.toggle()
                         } label: {
                             Image(systemName: showToken ? "eye.slash" : "eye")
+                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                                .animation(reduceMotion ? nil : WorkspaceMotion.content, value: showToken)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.anotaiPlain)
                         .foregroundStyle(CoastalTheme.secondaryText)
+                        .accessibilityLabel(showToken ? "Ocultar token" : "Mostrar token")
 
                         Button("Copiar Token") {
                             copyToClipboard(settings.ensureMCPAuthToken(), label: "Token copiado!")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.anotaiStandard)
                         .controlSize(.small)
 
                         Button("Gerar Novo") {
                             _ = mcpManager.generateNewToken()
                             copyToClipboard(settings.mcpAuthToken, label: "Novo token gerado e copiado!")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.anotaiStandard)
                         .controlSize(.small)
                     }
                 }
@@ -1576,19 +1619,19 @@ private struct MCPSettingsTab: View {
 
                     let toolList: [(String, String)] = [
                         ("list_meetings", "Lista reuniões com título, data, duração e categoria."),
-                        ("get_meeting", "Obtém detalhes, notas, ata da IA e transcrição completa com falantes."),
-                        ("search_meetings", "Busca rápida em títulos, anotações, atas e falas do áudio."),
+                        ("get_meeting", "Obtém detalhes, notas, Resumo por IA e transcrição completa com falantes."),
+                        ("search_meetings", "Busca rápida em títulos, anotações, resumos por IA e falas do áudio."),
                         ("create_meeting", "Cria uma nova reunião com anotações e modelo."),
                         ("update_notes", "Atualiza ou anexa anotações em Markdown."),
-                        ("set_enhanced_notes", "Salva a ata aprimorada gerada pelo assistente."),
-                        ("enhance_meeting", "Dispara o modelo de IA do AnotAI para gerar a ata."),
+                        ("set_enhanced_notes", "Salva o Resumo por IA gerado pelo assistente."),
+                        ("enhance_meeting", "Dispara o modelo de IA do AnotAI para gerar o Resumo por IA."),
                         ("delete_meeting", "Move a reunião para a Lixeira do macOS."),
                         ("list_categories", "Lista categorias de reuniões existentes."),
                         ("create_category", "Cria uma nova categoria."),
-                        ("list_templates", "Lista os modelos de ata (Formal, Standup, 1-on-1, etc.)."),
+                        ("list_templates", "Lista os templates do Resumo por IA (Executivo, Standup, 1:1, etc.)."),
                         ("get_recording_status", "Verifica se o AnotAI está gravando agora e duração."),
                         ("start_recording", "Inicia uma nova gravação no aplicativo."),
-                        ("stop_recording", "Para a gravação ativa e finaliza a ata."),
+                        ("stop_recording", "Para a gravação ativa e finaliza o Resumo por IA."),
                         ("get_live_transcript", "Lê o texto transcrito em tempo real durante a gravação.")
                     ]
 
@@ -1620,11 +1663,11 @@ private struct MCPSettingsTab: View {
     private func copyToClipboard(_ text: String, label: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        withAnimation {
+        withAnimation(reduceMotion ? nil : WorkspaceMotion.content) {
             copiedToast = label
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-            withAnimation {
+            withAnimation(reduceMotion ? nil : WorkspaceMotion.content) {
                 if copiedToast == label {
                     copiedToast = nil
                 }

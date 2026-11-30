@@ -28,23 +28,30 @@ enum WhisperError: LocalizedError {
 
 /// Thin wrapper around the whisper.cpp CLI. Runs one file at a time,
 /// reads the JSON it writes, and returns timed segments.
-struct WhisperTranscriber {
+struct WhisperTranscriber: Sendable {
     let binary: URL
     let model: URL
     let language: String
+
+    init(binary: URL, model: URL, language: String) {
+        self.binary = binary
+        self.model = model
+        self.language = language.isEmpty ? "pt" : language
+    }
 
     @MainActor
     init(settings: AppSettings) throws {
         guard let bin = settings.resolveWhisperBinary() else { throw WhisperError.binaryNotFound }
         guard let model = settings.modelURL else { throw WhisperError.modelNotFound }
-        self.binary = bin
-        self.model = model
-        self.language = settings.language.isEmpty ? "en" : settings.language
+        self.init(binary: bin, model: model, language: settings.language)
     }
 
     /// `prompt` biases recognition with the tail of the previous chunk so
     /// sentences that straddle a chunk boundary come out right.
     func transcribe(wav: URL, prompt: String? = nil, timeout: Double = 240) async throws -> [WhisperSegment] {
+        let audio = TranscriptionAudio(wavData: try Data(contentsOf: wav, options: .mappedIfSafe))
+        if audio?.hasSpeech == false { return [] }
+
         let outBase = wav.deletingPathExtension()
         var args = [
             "-m", model.path,
@@ -97,7 +104,8 @@ struct WhisperTranscriber {
         guard let data = try? Data(contentsOf: jsonURL) else {
             throw WhisperError.failed("no JSON output produced")
         }
-        return try Self.parse(json: data)
+        let segments = try Self.parse(json: data)
+        return audio?.filter(segments) ?? segments
     }
 
     // MARK: - Output parsing

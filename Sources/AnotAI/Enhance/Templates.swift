@@ -55,7 +55,7 @@ struct MeetingTemplate: Identifiable, Codable, Equatable {
             sections: [
                 TemplateSection(title: "Resumo Executivo", hint: "Visão geral objetiva de três a cinco frases sobre o objetivo e o andamento da reunião."),
                 TemplateSection(title: "Deliberações e Discussão Técnica", hint: "Principais pontos discutidos agrupados por tópico com contexto técnico e status."),
-                TemplateSection(title: "Decisões Tomadas", hint: "Tudo o que foi acordado ou definido pelos participantes."),
+                TemplateSection(title: "Decisões Tomadas", hint: "Decisões e definições registradas na conversa."),
                 TemplateSection(title: "Plano de Ação", hint: "Tabela ou lista de tarefas com responsável e prazo/momento acordados."),
             ],
             isBuiltin: true
@@ -77,7 +77,7 @@ struct MeetingTemplate: Identifiable, Codable, Equatable {
             name: "Daily / Standup",
             description: "Sincronização diária de equipe.",
             sections: [
-                TemplateSection(title: "Concluído", hint: "O que foi finalizado desde o último encontro por pessoa."),
+                TemplateSection(title: "Concluído", hint: "O que foi finalizado desde o último encontro, agrupado por tarefa ou projeto."),
                 TemplateSection(title: "Em andamento", hint: "O que está sendo feito no momento."),
                 TemplateSection(title: "Impedimentos", hint: "Bloqueios ou necessidades de ajuda."),
                 TemplateSection(title: "Ações do dia", hint: "Próximos passos combinados na daily."),
@@ -102,7 +102,7 @@ struct MeetingTemplate: Identifiable, Codable, Equatable {
             name: "Comercial / Descoberta",
             description: "Reunião de alinhamento com cliente ou prospect.",
             sections: [
-                TemplateSection(title: "Contexto e Participantes", hint: "Quem são, cargo e escopo da empresa."),
+                TemplateSection(title: "Contexto e Objetivos", hint: "Situação apresentada, escopo da conversa e objetivos citados."),
                 TemplateSection(title: "Dores e Necessidades", hint: "Problemas descritos e objetivos buscados."),
                 TemplateSection(title: "Cenário Atual", hint: "Processos, sistemas e ferramentas atuais."),
                 TemplateSection(title: "Orçamento e Cronograma", hint: "Expectativas de prazo, orçamento e decisão."),

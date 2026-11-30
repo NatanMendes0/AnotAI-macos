@@ -3,6 +3,7 @@ import SwiftUI
 struct TranscriptView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var recorder: RecordingController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let meetingID: UUID
 
     private var meeting: Meeting? { store.meeting(meetingID) }
@@ -26,7 +27,7 @@ struct TranscriptView: View {
                         recorder.retranscribe(meetingID: meetingID)
                         recorder.showToast("Retranscrição local iniciada…")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(CoastalTheme.btnInkFg)
                     .padding(.horizontal, 12)
@@ -49,7 +50,9 @@ struct TranscriptView: View {
                 }
                 .onChange(of: groups.count) { _, _ in
                     if recorder.recordingMeetingID == meetingID, let last = groups.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                        withAnimation(reduceMotion ? nil : WorkspaceMotion.content) {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        }
                     }
                 }
             }

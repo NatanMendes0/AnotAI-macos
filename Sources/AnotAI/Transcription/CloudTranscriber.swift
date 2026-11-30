@@ -28,9 +28,6 @@ struct CloudTranscriber: Sendable {
     private static let sampleRate = 16000
 
     func transcribe(wav: URL, prompt: String? = nil, timeout: Double = 180) async throws -> [WhisperSegment] {
-        guard !keys.isEmpty else {
-            throw CloudSTTError.noKeys(engine.shortLabel)
-        }
         let wavData = try Data(contentsOf: wav)
         guard wavData.count > 44 else { return [] }
 
@@ -72,11 +69,15 @@ struct CloudTranscriber: Sendable {
     }
 
     private func transcribeWavBytes(_ wavData: Data, duration: Double, prompt: String?, timeout: Double) async throws -> [WhisperSegment] {
+        let audio = TranscriptionAudio(wavData: wavData)
+        if audio?.hasSpeech == false { return [] }
+
+        let segments: [WhisperSegment]
         switch engine {
         case .openrouter:
-            return try await callOpenRouter(wavData: wavData, duration: duration, prompt: prompt, timeout: timeout)
+            segments = try await callOpenRouter(wavData: wavData, duration: duration, prompt: prompt, timeout: timeout)
         case .groq:
-            return try await callMultipart(
+            segments = try await callMultipart(
                 url: URL(string: "https://api.groq.com/openai/v1/audio/transcriptions")!,
                 providerLabel: "Groq",
                 pool: "stt:groq",
@@ -86,7 +87,7 @@ struct CloudTranscriber: Sendable {
                 timeout: timeout
             )
         case .openai:
-            return try await callMultipart(
+            segments = try await callMultipart(
                 url: URL(string: "https://api.openai.com/v1/audio/transcriptions")!,
                 providerLabel: "OpenAI",
                 pool: "stt:openai",
@@ -98,6 +99,7 @@ struct CloudTranscriber: Sendable {
         case .local:
             return []
         }
+        return audio?.filter(segments) ?? segments
     }
 
     // MARK: - Groq & OpenAI (multipart/form-data)

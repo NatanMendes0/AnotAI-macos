@@ -110,11 +110,11 @@ enum RecordingPrivacyNotice {
         }
 
         if automaticEnhancement, aiProviderIsLocal {
-            parts.append("Ao parar, o endpoint local de IA gerará a ata automaticamente; o texto permanece neste Mac.")
+            parts.append("Ao parar, o endpoint local de IA gerará o Resumo por IA automaticamente; o texto permanece neste Mac.")
         } else if automaticEnhancement, aiProvider == .ollama {
-            parts.append("Ao parar, o Ollama local gerará a ata automaticamente; o texto permanece neste Mac.")
+            parts.append("Ao parar, o Ollama local gerará o Resumo por IA automaticamente; o texto permanece neste Mac.")
         } else if automaticEnhancement, let aiProvider {
-            parts.append("Ao parar, a transcrição e as notas serão enviadas ao provedor de IA (\(aiProvider.label)) para gerar a ata automaticamente.")
+            parts.append("Ao parar, a transcrição e as notas serão enviadas ao provedor de IA (\(aiProvider.label)) para gerar o Resumo por IA automaticamente.")
         }
         return parts.joined(separator: " ")
     }
@@ -166,6 +166,9 @@ final class AppSettings: ObservableObject {
     }
     @AppStorage("vpKnownBadV2", store: AppSettingsDefaults.store) var vpKnownBad: Bool = false
     @AppStorage("captureSystemAudio", store: AppSettingsDefaults.store) var captureSystemAudio: Bool = true
+    @AppStorage("showFloatingRecordingControls", store: AppSettingsDefaults.store) var showFloatingRecordingControls: Bool = true {
+        didSet { objectWillChange.send() }
+    }
     @AppStorage("showConsentNotice", store: AppSettingsDefaults.store) var showConsentNotice: Bool = true
     @AppStorage("consentSnippet", store: AppSettingsDefaults.store) var consentSnippet: String = "Esta reunião está sendo gravada pelo AnotAI."
 

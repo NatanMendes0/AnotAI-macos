@@ -7,10 +7,15 @@ struct ContentView: View {
     @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var updateChecker: UpdateChecker
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selectedMeetingID: UUID?
 
     @State private var searchText = ""
     @State private var showSetup = false
+    @State private var showInspector = true
+    @State private var inspectorWidth: CGFloat?
+
+    private var activeMeetingID: UUID? { store.meeting(selectedMeetingID)?.id }
 
     var body: some View {
         ZStack {
@@ -71,22 +76,21 @@ struct ContentView: View {
                         .anotaiPanel()
                     }
 
-                    if let id = selectedMeetingID, store.meeting(id) != nil {
-                        MeetingDetailView(meetingID: id)
-                            .id(id)
-                            .id(store.baseDir)
-                    } else {
-                        EmptyHomeState(
-                            onStart: {
-                                Task {
-                                    await recorder.startNewMeeting()
-                                    if let id = recorder.recordingMeetingID { selectedMeetingID = id }
-                                }
-                            },
-                            onOpenSetup: { showSetup = true }
-                        )
-                        .anotaiPanel()
+                    ZStack {
+                        if let id = activeMeetingID {
+                            MeetingDetailView(meetingID: id, showInspector: $showInspector, inspectorWidth: $inspectorWidth)
+                                .id(id)
+                                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                        } else {
+                            EmptyHomeState(
+                                onOpenSetup: { showSetup = true }
+                            )
+                            .anotaiPanel()
+                            .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                        }
                     }
+                    .animation(reduceMotion ? nil : WorkspaceMotion.content, value: activeMeetingID)
+                    .id(store.baseDir)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -114,8 +118,11 @@ struct ContentView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: recorder.toastMessage)
-        .animation(.easeInOut(duration: 0.2), value: updateChecker.availableUpdate != nil)
+        .animation(reduceMotion ? nil : WorkspaceMotion.content, value: recorder.toastMessage)
+        .animation(
+            reduceMotion ? nil : WorkspaceMotion.content,
+            value: updateChecker.availableUpdate != nil && !updateChecker.bannerDismissed
+        )
         .sheet(isPresented: $showSetup) {
             SetupSheet()
                 .environmentObject(settings)
@@ -174,7 +181,7 @@ private struct UpdateCornerBanner: View {
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             Button("Atualizar", action: onOpenUpdates)
-                .buttonStyle(.plain)
+                .buttonStyle(.anotaiPlain)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
@@ -185,7 +192,7 @@ private struct UpdateCornerBanner: View {
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.anotaiPlain)
             .help("Dispensar")
         }
         .padding(.horizontal, 12)
@@ -198,9 +205,7 @@ private struct UpdateCornerBanner: View {
 private struct EmptyHomeState: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: MeetingStore
-    @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var library: LibraryController
-    let onStart: () -> Void
     let onOpenSetup: () -> Void
 
     private var captureSummary: String {
@@ -234,7 +239,7 @@ private struct EmptyHomeState: View {
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(CoastalTheme.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("Confira a captura, a transcrição e onde a reunião será salva.")
+            Text("Confira a captura, a transcrição e onde a reunião será salva. Para começar, use “+ Nova reunião” na barra lateral.")
                 .font(.system(size: 14))
                 .foregroundStyle(CoastalTheme.secondaryText)
 
@@ -246,23 +251,15 @@ private struct EmptyHomeState: View {
             }
             .anotaiCard(padding: 16)
 
-            HStack(spacing: 12) {
-                Button(action: onStart) {
-                    Label("Iniciar nova reunião", systemImage: "record.circle")
-                }
-                .buttonStyle(AnotAIPrimaryButtonStyle())
-                .disabled(!store.canWrite || recorder.isRecording || recorder.isChangingCapture)
-
-                if SetupStatus.current(settings: settings).needsRecordingSetup {
-                    Button("Verificar permissões", action: onOpenSetup)
-                        .buttonStyle(.plain)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(CoastalTheme.text)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 9))
-                        .overlay(RoundedRectangle(cornerRadius: 9).stroke(CoastalTheme.border, lineWidth: 1))
-                }
+            if SetupStatus.current(settings: settings).needsRecordingSetup {
+                Button("Verificar permissões", action: onOpenSetup)
+                    .buttonStyle(.anotaiPlain)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(CoastalTheme.text)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(CoastalTheme.border, lineWidth: 1))
             }
         }
         .frame(maxWidth: 510, alignment: .leading)
@@ -301,7 +298,7 @@ private struct WarningBanner: View {
             Spacer()
             Button(action: dismiss) {
                 Image(systemName: "xmark").font(.caption2).foregroundStyle(CoastalTheme.warnFg)
-            }.buttonStyle(.plain)
+            }.buttonStyle(.anotaiPlain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -321,7 +318,7 @@ private struct ErrorBanner: View {
             Spacer()
             Button(action: dismiss) {
                 Image(systemName: "xmark").font(.caption2).foregroundStyle(CoastalTheme.danger)
-            }.buttonStyle(.plain)
+            }.buttonStyle(.anotaiPlain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

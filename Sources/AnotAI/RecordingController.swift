@@ -15,6 +15,7 @@ final class RecordingController: ObservableObject {
     @Published private(set) var isChangingCapture = false
     @Published var micLevel: Float = 0
     @Published var sysLevel: Float = 0
+    @Published private(set) var audioLevelHistory = AudioLevelHistory()
     @Published var pendingChunks: Int = 0
     @Published var lastError: String?
     /// Set when system audio couldn't start but the mic is still recording.
@@ -34,6 +35,7 @@ final class RecordingController: ObservableObject {
     private(set) var pipeline: TranscriptionPipeline!
 
     private var session: RecordingSession?
+    private var audioLevelsStartedAt = Date.distantPast
     private var mic: MicRecorder?
     private var system: SystemAudioRecorder?
     private(set) var captureSystemAudio = false
@@ -108,6 +110,15 @@ final class RecordingController: ObservableObject {
         lastError = nil
         systemAudioWarning = nil
         micWarning = nil
+        resetAudioLevels()
+
+        if settings.sttEngine == .local {
+            do {
+                _ = try WhisperTranscriber(settings: settings)
+            } catch {
+                lastError = "\(error.localizedDescription) O áudio será salvo para transcrever depois."
+            }
+        }
 
         guard await Permissions.ensureMicAccess() else {
             lastError = "O acesso ao microfone é necessário para gravar. Ative-o em Ajustes do Sistema → Privacidade e Segurança → Microfone."
@@ -131,10 +142,13 @@ final class RecordingController: ObservableObject {
                 Task { await pipeline.enqueue(job) { work.leave() } }
             }
             session.onLevels = { [weak self] micLevel, sysLevel in
+                let sampledAt = Date()
                 Task { @MainActor in
-                    guard let self, self.recordingMeetingID == meetingID, !self.isPaused else { return }
+                    guard let self, self.recordingMeetingID == meetingID, !self.isPaused,
+                          sampledAt >= self.audioLevelsStartedAt else { return }
                     self.micLevel = micLevel
                     self.sysLevel = sysLevel
+                    self.audioLevelHistory.append(microphone: micLevel, computer: sysLevel, at: sampledAt)
                 }
             }
             self.session = session
@@ -160,10 +174,10 @@ final class RecordingController: ObservableObject {
             let elapsed = elapsedRecordingTime()
             session.pause()
             state = .paused(meetingID: meetingID, elapsed: elapsed)
-            micLevel = 0
-            sysLevel = 0
+            resetAudioLevels()
             await stopCapture()
         case .paused(let meetingID, let elapsed):
+            resetAudioLevels()
             lastError = nil
             systemAudioWarning = nil
             micWarning = nil
@@ -187,13 +201,13 @@ final class RecordingController: ObservableObject {
         defer { isChangingCapture = false }
 
         await stopCapture()
+        store.flushNotes(for: meetingID)
         let elapsed = elapsedRecordingTime()
         let duration = session?.finish() ?? elapsed
         store.setDuration(meetingID, seconds: max(duration, elapsed))
         session = nil
         state = .idle
-        micLevel = 0
-        sysLevel = 0
+        resetAudioLevels()
 
         if settings.autoEnhanceOnStop && settings.hasAIConfigured && store.beginLibraryWork() {
             Task { @MainActor [weak self] in
@@ -211,6 +225,13 @@ final class RecordingController: ObservableObject {
                 await self.enhance(meetingID: meetingID, automatic: true)
             }
         }
+    }
+
+    private func resetAudioLevels() {
+        audioLevelsStartedAt = Date()
+        micLevel = 0
+        sysLevel = 0
+        audioLevelHistory.reset()
     }
 
     func showToast(_ message: String, duration: Double = 3.0) {
@@ -244,7 +265,7 @@ final class RecordingController: ObservableObject {
                     store.setAutoTitle(meetingID, title: suggested)
                 }
             }
-            showToast(automatic ? "Ata aprimorada e título atualizado automaticamente ✨" : "Ata aprimorada com sucesso ✨")
+            showToast(automatic ? "Resumo por IA gerado e título atualizado automaticamente ✨" : "Resumo por IA gerado com sucesso ✨")
         } catch {
             lastError = error.localizedDescription
         }

@@ -4,7 +4,31 @@ import Foundation
 /// Chunks arrive during recording (every ~20 s per stream) and drain FIFO;
 /// full-file retranscription jobs go through the same path.
 actor TranscriptionPipeline {
-    private let settings: AppSettings
+    struct Configuration: Sendable {
+        var engine: STTEngine = .local
+        var keys: [String] = []
+        var model = ""
+        var language = "pt"
+        var cloudFallback = false
+        var localTranscriber: Result<WhisperTranscriber, Error> = .failure(WhisperError.modelNotFound)
+
+        @MainActor
+        static func snapshot(settings: AppSettings) -> Configuration {
+            var configuration = Configuration(
+                engine: settings.sttEngine,
+                keys: settings.resolvedSTTKeys(),
+                model: settings.resolvedSTTModel(),
+                language: settings.language,
+                cloudFallback: settings.sttCloudFallback
+            )
+            if configuration.engine == .local || configuration.cloudFallback {
+                configuration.localTranscriber = Result { try WhisperTranscriber(settings: settings) }
+            }
+            return configuration
+        }
+    }
+
+    private let configuration: @MainActor @Sendable () -> Configuration
     private var queue: [(job: TranscriptionJob, completed: @Sendable () -> Void)] = []
     private var draining = false
     /// Tail text of the previous chunk per (meeting, speaker) — used as a Whisper prompt.
@@ -20,7 +44,17 @@ actor TranscriptionPipeline {
         onPending: @escaping @Sendable (Int) -> Void,
         onError: @escaping @Sendable (String) -> Void
     ) {
-        self.settings = settings
+        self.init(configuration: { Configuration.snapshot(settings: settings) },
+                  onSegments: onSegments, onPending: onPending, onError: onError)
+    }
+
+    init(
+        configuration: @escaping @MainActor @Sendable () -> Configuration,
+        onSegments: @escaping @MainActor @Sendable (UUID, [TranscriptSegment], _ replace: Bool) -> Void,
+        onPending: @escaping @Sendable (Int) -> Void,
+        onError: @escaping @Sendable (String) -> Void
+    ) {
+        self.configuration = configuration
         self.onSegments = onSegments
         self.onPending = onPending
         self.onError = onError
@@ -58,39 +92,22 @@ actor TranscriptionPipeline {
             }
         }
 
-        struct STTSnapshot: Sendable {
-            let engine: STTEngine
-            let keys: [String]
-            let model: String
-            let language: String
-            let cloudFallback: Bool
-        }
-
-        let snap = await MainActor.run {
-            STTSnapshot(
-                engine: settings.sttEngine,
-                keys: settings.resolvedSTTKeys(),
-                model: settings.resolvedSTTModel(),
-                language: settings.language,
-                cloudFallback: settings.sttCloudFallback
-            )
-        }
+        let snap = await configuration()
 
         var localTranscriber: WhisperTranscriber?
         var localInitError: Error?
         if snap.engine == .local || snap.cloudFallback {
             do {
-                localTranscriber = try await MainActor.run { try WhisperTranscriber(settings: settings) }
+                localTranscriber = try snap.localTranscriber.get()
             } catch {
                 localInitError = error
             }
         }
 
         if snap.engine == .local, localTranscriber == nil {
-            // Recordings still save their full audio without a local model.
-            if job.replaceTranscript {
-                onError(localInitError?.localizedDescription ?? WhisperError.binaryNotFound.localizedDescription)
-            }
+            // Recordings still save their full audio, but missing local setup
+            // must also be reported for live chunks, not only retranscription.
+            onError(localInitError?.localizedDescription ?? WhisperError.binaryNotFound.localizedDescription)
             return
         }
 

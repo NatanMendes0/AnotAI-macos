@@ -211,6 +211,8 @@ import AVFoundation
         #expect(prompt.contains("- revisar API"))
         #expect(prompt.contains("Vamos publicar hoje."))
         #expect(prompt.contains("2 min"))
+        #expect(prompt.contains("# 📋 Resumo por IA: Reunião SESI"))
+        #expect(!prompt.contains("participantes:"))
         #expect(!prompt.contains("Copilot"))
         #expect(!prompt.contains("Template SESI"))
 

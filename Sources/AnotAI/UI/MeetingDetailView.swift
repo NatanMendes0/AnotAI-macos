@@ -6,13 +6,16 @@ struct MeetingDetailView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var templateStore: TemplateStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let meetingID: UUID
+    @Binding var showInspector: Bool
+    @Binding var inspectorWidth: CGFloat?
 
     private enum LeftTab: String, CaseIterable {
         case notes = "Notas"
-        case enhanced = "Ata com IA"
-        case minutesPrompt = "Prompt para ata"
+        case enhanced = "Resumo por IA"
+        case minutesPrompt = "Prompt para Resumo por IA"
     }
 
     private enum InspectorTab: String, CaseIterable {
@@ -22,7 +25,6 @@ struct MeetingDetailView: View {
 
     @State private var tab: LeftTab = .notes
     @State private var titleDraft = ""
-    @State private var showInspector = true
     @State private var inspectorTab: InspectorTab = .transcript
     @State private var chat = MeetingChatState()
     @State private var confirmDelete = false
@@ -38,18 +40,12 @@ struct MeetingDetailView: View {
                 header(m)
                     .anotaiPanel()
 
-                HSplitView {
+                MeetingSplitView(inspectorIsOpen: showInspector, preferredInspectorWidth: $inspectorWidth) {
                     leftPane(m)
                         .anotaiPanel()
-                        .padding(.trailing, showInspector ? 5 : 0)
-                        .frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity)
-
-                    if showInspector {
-                        inspector(m)
-                            .anotaiPanel()
-                            .padding(.leading, 5)
-                            .frame(minWidth: 278, idealWidth: 360, maxWidth: 640, maxHeight: .infinity)
-                    }
+                } inspector: {
+                    inspector(m)
+                        .anotaiPanel()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -90,31 +86,41 @@ struct MeetingDetailView: View {
                     .background(CoastalTheme.surfaceSoft, in: Capsule())
             }
 
-            HStack(spacing: 8) {
-                Picker("Categoria", selection: Binding<UUID?>(
-                    get: { m.categoryID },
-                    set: { store.moveMeeting(meetingID, to: $0) }
-                )) {
-                    Text("Sem categoria").tag(Optional<UUID>.none)
-                    ForEach(store.categories) { category in
-                        Text(category.name).tag(Optional(category.id))
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Categoria")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(CoastalTheme.secondaryText)
+                    Picker("Categoria", selection: Binding<UUID?>(
+                        get: { m.categoryID },
+                        set: { store.moveMeeting(meetingID, to: $0) }
+                    )) {
+                        Text("Sem categoria").tag(Optional<UUID>.none)
+                        ForEach(store.categories) { category in
+                            Text(category.name).tag(Optional(category.id))
+                        }
                     }
+                    .labelsHidden()
+                    .help("Organizar reunião por categoria")
                 }
-                .labelsHidden()
                 .frame(maxWidth: 145)
-                .help("Organizar reunião por categoria")
 
-                Picker("Modelo de ata", selection: Binding(
-                    get: { m.templateID },
-                    set: { store.updateTemplate(meetingID, templateID: $0) }
-                )) {
-                    ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
-                        Text(tpl.name).tag(tpl.id)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Template do Resumo")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(CoastalTheme.secondaryText)
+                    Picker("Template do Resumo", selection: Binding(
+                        get: { m.templateID },
+                        set: { store.updateTemplate(meetingID, templateID: $0) }
+                    )) {
+                        ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
+                            Text(tpl.name).tag(tpl.id)
+                        }
                     }
+                    .labelsHidden()
+                    .help("Template do Resumo")
                 }
-                .labelsHidden()
                 .frame(maxWidth: 190)
-                .help("Modelo de ata")
 
                 Spacer(minLength: 8)
                 enhanceButton(m)
@@ -175,7 +181,7 @@ struct MeetingDetailView: View {
             .padding(.vertical, 6.5)
             .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiPlain)
         .fixedSize()
         .disabled(isEnhancing || (!m.hasTranscript && m.notesMD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
@@ -194,8 +200,9 @@ struct MeetingDetailView: View {
                     in: RoundedRectangle(cornerRadius: 7)
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiPlain)
         .help(showInspector ? "Recolher transcrição e chat" : "Mostrar transcrição e chat")
+        .animation(reduceMotion ? nil : WorkspaceMotion.content, value: showInspector)
     }
 
     private func meetingMenu(_ m: Meeting) -> some View {
@@ -225,6 +232,7 @@ struct MeetingDetailView: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .fixedSize()
     }
 
@@ -252,10 +260,11 @@ struct MeetingDetailView: View {
             Rectangle().fill(CoastalTheme.separator).frame(height: 1)
 
             // Pane Body
-            Group {
+            ZStack {
                 switch tab {
                 case .notes:
                     NotesEditor(meetingID: meetingID)
+                        .transition(.opacity)
                 case .enhanced:
                     EnhancedNotesView(
                         meetingID: meetingID,
@@ -265,31 +274,54 @@ struct MeetingDetailView: View {
                         },
                         onSwitchToMinutesPrompt: { tab = .minutesPrompt }
                     )
+                    .transition(m.enhancedMD != nil && !isEnhancing ? WorkspaceMotion.minutesTransition : .opacity)
                 case .minutesPrompt:
                     MeetingMinutesPromptPane(meeting: m) { prompt in
                         copyString(prompt, toast: "Prompt copiado. Cole na IA de sua preferência com ⌘V.")
                     }
+                    .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CoastalTheme.surface)
+            .animation(
+                reduceMotion ? nil : (tab == .enhanced && m.enhancedMD != nil && !isEnhancing
+                    ? WorkspaceMotion.minutesReveal : WorkspaceMotion.content),
+                value: tab
+            )
         }
     }
 
     private var leftTabs: some View {
-        HStack(spacing: 6) {
-            ForEach(LeftTab.allCases, id: \.self) { t in
-                Button {
-                    tab = t
-                } label: {
-                    Text(t.rawValue)
-                        .anotaiTab(isSelected: tab == t)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                ForEach(LeftTab.allCases, id: \.self) { t in
+                    leftTab(t)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    leftTab(.notes)
+                    leftTab(.enhanced)
+                }
+                leftTab(.minutesPrompt)
+            }
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .animation(reduceMotion ? nil : WorkspaceMotion.content, value: tab)
+    }
+
+    private func leftTab(_ item: LeftTab) -> some View {
+        Button {
+            tab = item
+        } label: {
+            Text(item.rawValue)
+                .anotaiTab(isSelected: tab == item)
+        }
+        .buttonStyle(.anotaiPlain)
+        .accessibilityAddTraits(tab == item ? .isSelected : [])
     }
 
     private func exportToolbar(_ m: Meeting) -> some View {
@@ -314,6 +346,7 @@ struct MeetingDetailView: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .fixedSize()
     }
 
@@ -331,10 +364,10 @@ struct MeetingDetailView: View {
                             .frame(maxWidth: .infinity)
                             .anotaiTab(isSelected: inspectorTab == item)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .accessibilityAddTraits(inspectorTab == item ? .isSelected : [])
                 }
-                if inspectorTab == .transcript && !recorder.isRecording && m.hasTranscript {
+                if !recorder.isRecording && m.hasTranscript {
                     Button {
                         recorder.retranscribe(meetingID: meetingID)
                         recorder.showToast("Retranscrição local iniciada…")
@@ -346,13 +379,18 @@ struct MeetingDetailView: View {
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.anotaiPlain)
                     .help("Retranscrever")
+                    .opacity(inspectorTab == .transcript ? 1 : 0)
+                    .allowsHitTesting(inspectorTab == .transcript)
+                    .accessibilityHidden(inspectorTab != .transcript)
+                    .disabled(inspectorTab != .transcript)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(CoastalTheme.surfaceSoft)
+            .animation(reduceMotion ? nil : WorkspaceMotion.content, value: inspectorTab)
 
             Divider()
 
@@ -363,13 +401,14 @@ struct MeetingDetailView: View {
                     .accessibilityHidden(inspectorTab != .transcript)
                     .disabled(inspectorTab != .transcript)
 
-                AskView(meetingID: meetingID, chat: $chat, isActive: inspectorTab == .ask)
+                AskView(meetingID: meetingID, chat: $chat, isActive: showInspector && inspectorTab == .ask)
                     .opacity(inspectorTab == .ask ? 1 : 0)
                     .allowsHitTesting(inspectorTab == .ask)
                     .accessibilityHidden(inspectorTab != .ask)
                     .disabled(inspectorTab != .ask)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : WorkspaceMotion.content, value: inspectorTab)
         }
     }
 
@@ -418,7 +457,7 @@ private struct MeetingMinutesPromptPane: View {
     var body: some View {
         let prompt = Enhancer.buildMeetingMinutesPrompt(meeting: meeting)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Copie as instruções da ata, as anotações e a transcrição disponível. Depois, cole o texto na IA de sua preferência.")
+            Text("Copie as instruções do Resumo por IA, as anotações e a transcrição disponível. Depois, cole o texto na IA de sua preferência.")
                 .font(.system(size: 12.5))
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -426,7 +465,7 @@ private struct MeetingMinutesPromptPane: View {
             Button(action: { onCopy(prompt) }) {
                 Label("Copiar prompt e transcrição", systemImage: "doc.on.doc.fill")
             }
-            .buttonStyle(AnotAIPrimaryButtonStyle())
+            .buttonStyle(.anotaiPrimary)
 
             ScrollView {
                 Text(prompt)

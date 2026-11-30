@@ -78,18 +78,30 @@ enum AudioMath {
 
     static func rms(_ samples: [Int16]) -> Double { rms(samples[...]) }
 
-    /// Checks whether a chunk contains real speech. For multi-minute cloud batches,
-    /// inspects 0.5 s sub-windows so brief speech isn't diluted by longer silence.
+    /// Requires at least 260 ms of signal within a one-second window. A single
+    /// click can have a high RMS, but should not send a silent stream to STT.
     static func hasSpeech(_ samples: [Int16], sampleRate: Int = 16000) -> Bool {
-        guard samples.count > sampleRate else { return false }
-        if rms(samples) > 120 { return true }
-        let win = max(1, sampleRate / 2)
-        let blocks = samples.count / win
-        guard blocks >= 2 else { return false }
-        for i in 0..<blocks {
-            let start = i * win
-            let end = start + win
-            if rms(samples[start..<end]) > 180 { return true }
+        hasSpeech(samples[...], sampleRate: sampleRate)
+    }
+
+    static func hasSpeech(_ samples: ArraySlice<Int16>, sampleRate: Int = 16000) -> Bool {
+        guard sampleRate > 0 else { return false }
+        let frameSize = max(1, sampleRate / 50) // 20 ms
+        let windowFrames = 50
+        let requiredFrames = 13
+        var recent = [Bool](repeating: false, count: windowFrames)
+        var activeFrames = 0
+        var frameIndex = 0
+        var start = samples.startIndex
+
+        while samples.endIndex - start >= frameSize {
+            let slot = frameIndex % windowFrames
+            if recent[slot] { activeFrames -= 1 }
+            recent[slot] = rms(samples[start..<(start + frameSize)]) > 120
+            if recent[slot] { activeFrames += 1 }
+            if activeFrames >= requiredFrames { return true }
+            frameIndex += 1
+            start += frameSize
         }
         return false
     }
