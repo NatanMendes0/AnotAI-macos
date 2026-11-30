@@ -5,6 +5,7 @@ struct EnhancedNotesView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     let meetingID: UUID
     let enhancing: Bool
     let onEnhance: () -> Void
@@ -30,6 +31,7 @@ struct EnhancedNotesView: View {
             VStack(spacing: 12) {
                 ProgressView()
                 Text("Combinando suas anotações com a transcrição…")
+                    .anotaiTextStyle(.body)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,7 +43,7 @@ struct EnhancedNotesView: View {
                     .replacingOccurrences(of: "TL;DR", with: "Resumo")
                     .replacingOccurrences(of: "TLDR", with: "Resumo"))
                     .padding(22)
-                    .frame(maxWidth: 780, alignment: .leading)
+                    .frame(maxWidth: UIScale.dimension(780, scale: uiScale, min: 700, max: 1100), alignment: .leading)
                     .frame(maxWidth: .infinity)
             }
             .id(md)
@@ -49,15 +51,15 @@ struct EnhancedNotesView: View {
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 32))
+                    .anotaiFont(size: 32)
                     .foregroundStyle(CoastalTheme.accent)
                 Text("Transforme suas anotações em um Resumo por IA")
-                    .font(.title3.weight(.semibold))
+                    .anotaiTextStyle(.title3, weight: .semibold)
                     .foregroundStyle(CoastalTheme.text)
                 Text("O AnotAI combina suas anotações com a transcrição para resumir os assuntos discutidos, as decisões e os próximos passos.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(CoastalTheme.secondaryText)
-                    .font(.system(size: 13))
+                    .anotaiFont(size: 13)
 
                 HStack(spacing: 10) {
                     Button {
@@ -70,7 +72,7 @@ struct EnhancedNotesView: View {
                         }
                     } label: {
                         Label(settings.hasAIConfigured ? "Aprimorar com IA" : "Configurar IA", systemImage: "sparkles")
-                            .font(.system(size: 13, weight: .semibold))
+                            .anotaiFont(size: 13, weight: .semibold)
                             .foregroundStyle(CoastalTheme.btnInkFg)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -82,7 +84,7 @@ struct EnhancedNotesView: View {
                     if let onSwitchToMinutesPrompt {
                         Button("Usar outra IA", action: onSwitchToMinutesPrompt)
                             .buttonStyle(.anotaiPlain)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .anotaiFont(size: 12.5, weight: .medium)
                             .foregroundStyle(CoastalTheme.infoFg)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -206,7 +208,10 @@ struct MarkdownView: View {
         switch block {
         case .heading(let level, let text):
             styled(text)
-                .font(level == 1 ? .title2.weight(.bold) : level == 2 ? .title3.weight(.semibold) : .headline)
+                .anotaiTextStyle(
+                    level == 1 ? .title2 : level == 2 ? .title3 : .headline,
+                    weight: level == 1 ? .bold : .semibold
+                )
                 .foregroundStyle(CoastalTheme.text)
                 .padding(.top, level == 1 ? 2 : 8)
         case .bullet(let text, let checked):
@@ -219,6 +224,7 @@ struct MarkdownView: View {
                 }
                 styled(text)
             }
+            .anotaiTextStyle(.body)
             .padding(.leading, 4)
         case .numbered(let n, let text):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -227,6 +233,7 @@ struct MarkdownView: View {
                     .monospacedDigit()
                 styled(text)
             }
+            .anotaiTextStyle(.body)
             .padding(.leading, 4)
         case .quote(let text):
             HStack(spacing: 10) {
@@ -237,13 +244,14 @@ struct MarkdownView: View {
                     .foregroundStyle(CoastalTheme.secondaryText)
                     .italic()
             }
+            .anotaiTextStyle(.body)
         case .table(let rows):
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { rIdx, row in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(Array(row.enumerated()), id: \.offset) { cIdx, cell in
                             styled(cell)
-                                .font(.system(size: 12.5, weight: rIdx == 0 ? .semibold : .regular))
+                                .anotaiFont(size: 12.5, weight: rIdx == 0 ? .semibold : .regular)
                                 .foregroundStyle(rIdx == 0 ? CoastalTheme.text : CoastalTheme.bodyText)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 10)
@@ -265,6 +273,7 @@ struct MarkdownView: View {
             Divider()
         case .paragraph(let text):
             styled(text)
+                .anotaiTextStyle(.body)
         }
     }
 

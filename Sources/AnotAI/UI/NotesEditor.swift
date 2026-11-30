@@ -4,6 +4,7 @@ import SwiftUI
 /// immediately and debounces disk writes for every editor together.
 struct NotesEditor: View {
     @EnvironmentObject private var store: MeetingStore
+    @Environment(\.uiScale) private var uiScale
     let meetingID: UUID
     var compact = false
     var focusOnAppear = false
@@ -18,22 +19,26 @@ struct NotesEditor: View {
     }
 
     var body: some View {
+        let baseFontSize: CGFloat = compact ? 13 : 14
+        let hPad = UIScale.dimension(compact ? 10 : 20, scale: uiScale, min: 8, max: 30)
+        let vPad = UIScale.dimension(compact ? 8 : 16, scale: uiScale, min: 6, max: 24)
         ZStack(alignment: .topLeading) {
             TextEditor(text: text)
                 .focused($isFocused)
-                .font(.system(size: compact ? 13 : 14, weight: .regular))
-                .lineSpacing(4)
+                .anotaiFont(size: baseFontSize, weight: .regular)
+                .lineSpacing(4 * CGFloat(uiScale))
                 .foregroundStyle(CoastalTheme.text)
                 .scrollContentBackground(.hidden)
-                .padding(.horizontal, compact ? 10 : 20)
-                .padding(.vertical, compact ? 8 : 16)
+                .padding(.horizontal, hPad)
+                .padding(.vertical, vPad)
 
             if text.wrappedValue.isEmpty {
                 Text(placeholder)
                     .foregroundStyle(CoastalTheme.faintText)
-                    .font(.system(size: compact ? 13 : 14))
-                    .padding(.horizontal, compact ? 15 : 25)
-                    .padding(.vertical, compact ? 16 : 24)
+                    .anotaiFont(size: baseFontSize)
+                    .lineSpacing(4 * CGFloat(uiScale))
+                    .padding(.horizontal, hPad + 5)
+                    .padding(.vertical, vPad + 8)
                     .allowsHitTesting(false)
             }
         }

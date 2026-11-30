@@ -12,6 +12,7 @@ struct AskView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     @FocusState private var fieldFocused: Bool
 
     let meetingID: UUID
@@ -55,7 +56,7 @@ struct AskView: View {
                         axis: .vertical
                     )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
+                        .anotaiFont(size: 13)
                         .foregroundStyle(CoastalTheme.text)
                         .lineLimit(1...4)
                         .padding(.horizontal, 10)
@@ -75,9 +76,12 @@ struct AskView: View {
                     } label: {
                         Label("Enviar pergunta", systemImage: "arrow.up")
                             .labelStyle(.iconOnly)
-                            .font(.system(size: 13, weight: .semibold))
+                            .anotaiFont(size: 13, weight: .semibold)
                             .foregroundStyle(CoastalTheme.btnInkFg)
-                            .frame(width: 34, height: 34)
+                            .frame(
+                                width: UIScale.dimension(34, scale: uiScale, min: 30, max: 52),
+                                height: UIScale.dimension(34, scale: uiScale, min: 30, max: 52)
+                            )
                             .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.anotaiPlain)
@@ -110,13 +114,13 @@ struct AskView: View {
                         HStack(spacing: 7) {
                             ProgressView().controlSize(.mini)
                             Text("Analisando reunião…")
-                                .font(.caption)
+                                .anotaiTextStyle(.caption)
                                 .foregroundStyle(CoastalTheme.secondaryText)
                         }
                     }
                     if let error = chat.error {
                         Label(error, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.danger)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
@@ -145,16 +149,16 @@ struct AskView: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 7) {
             Image(systemName: "bubble.left.and.text.bubble.right")
-                .font(.system(size: 19))
+                .anotaiFont(size: 19)
                 .foregroundStyle(CoastalTheme.accent)
                 .accessibilityHidden(true)
             Text("Pergunte sobre esta reunião")
-                .font(.system(size: 15, weight: .semibold))
+                .anotaiFont(size: 15, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             Text(settings.hasAIConfigured
                  ? "Consulte decisões, próximos passos ou um ponto da conversa."
                  : "Configure um provedor de IA para usar as notas e a transcrição nas respostas.")
-                .font(.system(size: 12.5))
+                .anotaiFont(size: 12.5)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -164,9 +168,16 @@ struct AskView: View {
     }
 
     private var suggestions: some View {
-        HStack(spacing: 6) {
-            suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
-            suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
+                suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
+                suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+            }
         }
         .disabled(!canSend)
     }
@@ -176,7 +187,7 @@ struct AskView: View {
             send(custom: prompt)
         } label: {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .anotaiFont(size: 11, weight: .medium)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
@@ -227,7 +238,7 @@ private struct ChatBubble: View {
             HStack {
                 Spacer(minLength: 24)
                 Text(message.text)
-                    .font(.system(size: 13))
+                    .anotaiFont(size: 13)
                     .foregroundStyle(CoastalTheme.text)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 8)
@@ -236,7 +247,6 @@ private struct ChatBubble: View {
             }
         } else {
             MarkdownView(markdown: message.text)
-                .font(.system(size: 13))
         }
     }
 }

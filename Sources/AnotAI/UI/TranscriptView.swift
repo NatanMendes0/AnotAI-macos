@@ -14,12 +14,12 @@ struct TranscriptView: View {
         if groups.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "waveform")
-                    .font(.system(size: 28))
+                    .anotaiFont(size: 28)
                     .foregroundStyle(CoastalTheme.faintText)
                 Text(recorder.recordingMeetingID == meetingID
                      ? "Ouvindo… os blocos de transcrição aparecem a cada ~20s."
                      : "Nenhuma transcrição registrada ainda.")
-                    .font(.system(size: 12.5))
+                    .anotaiFont(size: 12.5)
                     .foregroundStyle(CoastalTheme.secondaryText)
                     .multilineTextAlignment(.center)
                 if recorder.recordingMeetingID != meetingID && hasAudioFiles {
@@ -28,7 +28,7 @@ struct TranscriptView: View {
                         recorder.showToast("Retranscrição local iniciada…")
                     }
                     .buttonStyle(.anotaiPlain)
-                    .font(.system(size: 12, weight: .semibold))
+                    .anotaiFont(size: 12, weight: .semibold)
                     .foregroundStyle(CoastalTheme.btnInkFg)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -77,7 +77,7 @@ private struct TranscriptRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(speaker.label)
-                    .font(.system(size: 11, weight: .bold))
+                    .anotaiFont(size: 11, weight: .bold)
                     .foregroundStyle(speaker == .me ? CoastalTheme.accent : CoastalTheme.secondaryText)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -86,11 +86,11 @@ private struct TranscriptRow: View {
                         in: RoundedRectangle(cornerRadius: 4)
                     )
                 Text(formatClock(start))
-                    .font(.system(size: 11).monospacedDigit())
+                    .anotaiFont(size: 11, monospacedDigit: true)
                     .foregroundStyle(CoastalTheme.faintText)
             }
             Text(text)
-                .font(.system(size: 13))
+                .anotaiFont(size: 13)
                 .foregroundStyle(CoastalTheme.bodyText)
                 .textSelection(.enabled)
         }
