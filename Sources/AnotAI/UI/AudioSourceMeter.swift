@@ -22,7 +22,7 @@ struct AudioSourceMeter: View {
                 if compact {
                     HStack(spacing: 4) {
                         Image(systemName: icon)
-                            .font(.system(size: 8, weight: .medium))
+                            .anotaiFont(size: 8, weight: .medium)
                             .frame(width: 10)
                         waveform(Array(levels.suffix(14)))
                             .frame(width: 56, height: 10)
@@ -30,7 +30,7 @@ struct AudioSourceMeter: View {
                 } else {
                     VStack(alignment: .leading, spacing: 3) {
                         Label(title, systemImage: icon)
-                            .font(.system(size: 10.5, weight: .medium))
+                            .anotaiFont(size: 10.5, weight: .medium)
                             .foregroundStyle(CoastalTheme.secondaryText)
                         waveform(levels)
                             .frame(width: 96, height: 20)

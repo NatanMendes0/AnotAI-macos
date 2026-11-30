@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MeetingSplitView<Notes: View, Inspector: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     @GestureState private var dragOffset: CGFloat = 0
 
     let inspectorIsOpen: Bool
@@ -12,10 +13,21 @@ struct MeetingSplitView<Notes: View, Inspector: View>: View {
 
     private let dividerWidth: CGFloat = 12
 
+    static func inspectorLimits(totalWidth: CGFloat, dividerWidth: CGFloat, scale: Double) -> ClosedRange<CGFloat> {
+        let minNotes = UIScale.dimension(345, scale: scale, min: 300, max: 460)
+        let minInspector = UIScale.dimension(273, scale: scale, min: 240, max: 380)
+        let maxInspector = UIScale.dimension(635, scale: scale, min: 560, max: 760)
+        let maximum = min(maxInspector, max(0, totalWidth - dividerWidth - minNotes))
+        return min(minInspector, maximum)...maximum
+    }
+
     var body: some View {
         GeometryReader { geometry in
-            let maximum = min(635, max(0, geometry.size.width - dividerWidth - 345))
-            let limits = min(273, maximum)...maximum
+            let limits = Self.inspectorLimits(
+                totalWidth: geometry.size.width,
+                dividerWidth: dividerWidth,
+                scale: uiScale
+            )
             let preferred = preferredInspectorWidth ?? (geometry.size.width - dividerWidth) / 2
             let restingWidth = clamp(preferred, to: limits)
             let width = clamp(restingWidth - dragOffset, to: limits)

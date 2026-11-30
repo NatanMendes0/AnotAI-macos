@@ -7,6 +7,7 @@ struct MeetingDetailView: View {
     @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var templateStore: TemplateStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
 
     let meetingID: UUID
     @Binding var showInspector: Bool
@@ -75,68 +76,104 @@ struct MeetingDetailView: View {
 
     private func header(_ m: Meeting) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                headerTitle(m)
-                Text("Feito por Natan Mendes 🤖")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(CoastalTheme.secondaryText)
-                    .fixedSize()
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(CoastalTheme.surfaceSoft, in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    headerTitle(m)
+                    authorBadge
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    headerTitle(m)
+                    authorBadge
+                }
             }
 
-            HStack(alignment: .bottom, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Categoria")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(CoastalTheme.secondaryText)
-                    Picker("Categoria", selection: Binding<UUID?>(
-                        get: { m.categoryID },
-                        set: { store.moveMeeting(meetingID, to: $0) }
-                    )) {
-                        Text("Sem categoria").tag(Optional<UUID>.none)
-                        ForEach(store.categories) { category in
-                            Text(category.name).tag(Optional(category.id))
-                        }
-                    }
-                    .labelsHidden()
-                    .help("Organizar reunião por categoria")
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    categoryPicker(m)
+                    templatePicker(m)
+                    Spacer(minLength: 8)
+                    headerActions(m)
                 }
-                .frame(maxWidth: 145)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Template do Resumo")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(CoastalTheme.secondaryText)
-                    Picker("Template do Resumo", selection: Binding(
-                        get: { m.templateID },
-                        set: { store.updateTemplate(meetingID, templateID: $0) }
-                    )) {
-                        ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
-                            Text(tpl.name).tag(tpl.id)
-                        }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        categoryPicker(m)
+                        templatePicker(m)
                     }
-                    .labelsHidden()
-                    .help("Template do Resumo")
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 0)
+                        headerActions(m)
+                    }
                 }
-                .frame(maxWidth: 190)
-
-                Spacer(minLength: 8)
-                enhanceButton(m)
-                inspectorToggle
-                meetingMenu(m)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var authorBadge: some View {
+        Text("Feito por Natan Mendes 🤖")
+            .anotaiFont(size: 11.5, weight: .medium)
+            .foregroundStyle(CoastalTheme.secondaryText)
+            .fixedSize()
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(CoastalTheme.surfaceSoft, in: Capsule())
+    }
+
+    private func categoryPicker(_ m: Meeting) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Categoria")
+                .anotaiFont(size: 11, weight: .medium)
+                .foregroundStyle(CoastalTheme.secondaryText)
+            Picker("Categoria", selection: Binding<UUID?>(
+                get: { m.categoryID },
+                set: { store.moveMeeting(meetingID, to: $0) }
+            )) {
+                Text("Sem categoria").tag(Optional<UUID>.none)
+                ForEach(store.categories) { category in
+                    Text(category.name).tag(Optional(category.id))
+                }
+            }
+            .labelsHidden()
+            .help("Organizar reunião por categoria")
+        }
+        .frame(maxWidth: UIScale.dimension(145, scale: uiScale, min: 130, max: 240))
+    }
+
+    private func templatePicker(_ m: Meeting) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Template do Resumo")
+                .anotaiFont(size: 11, weight: .medium)
+                .foregroundStyle(CoastalTheme.secondaryText)
+            Picker("Template do Resumo", selection: Binding(
+                get: { m.templateID },
+                set: { store.updateTemplate(meetingID, templateID: $0) }
+            )) {
+                ForEach(MeetingTemplate.builtin + templateStore.customTemplates) { tpl in
+                    Text(tpl.name).tag(tpl.id)
+                }
+            }
+            .labelsHidden()
+            .help("Template do Resumo")
+        }
+        .frame(maxWidth: UIScale.dimension(190, scale: uiScale, min: 170, max: 310))
+    }
+
+    private func headerActions(_ m: Meeting) -> some View {
+        HStack(spacing: 8) {
+            enhanceButton(m)
+            inspectorToggle
+            meetingMenu(m)
+        }
+    }
+
     private func headerTitle(_ m: Meeting) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             TextField("Título da reunião", text: $titleDraft)
                 .textFieldStyle(.plain)
-                .font(.system(size: 22, weight: .semibold))
+                .anotaiFont(size: 22, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
                 .focused($titleFocused)
                 .onSubmit { commitTitle() }
@@ -152,7 +189,7 @@ struct MeetingDetailView: View {
                     Text("· \(m.transcript.count) trechos")
                 }
             }
-            .font(.system(size: 11.5))
+            .anotaiFont(size: 11.5)
             .foregroundStyle(CoastalTheme.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,7 +212,7 @@ struct MeetingDetailView: View {
                 }
                 Text(isEnhancing ? "Aprimorando…" : (m.enhancedMD == nil ? "Aprimorar com IA" : "Reaprimorar"))
             }
-            .font(.system(size: 12.5, weight: .semibold))
+            .anotaiFont(size: 12.5, weight: .semibold)
             .foregroundStyle(CoastalTheme.btnInkFg)
             .padding(.horizontal, 12)
             .padding(.vertical, 6.5)
@@ -192,9 +229,12 @@ struct MeetingDetailView: View {
         } label: {
             Label(showInspector ? "Recolher painel lateral" : "Abrir painel lateral", systemImage: "sidebar.right")
                 .labelStyle(.iconOnly)
-                .font(.system(size: 14, weight: .medium))
+                .anotaiFont(size: 14, weight: .medium)
                 .foregroundStyle(showInspector ? CoastalTheme.accent : CoastalTheme.text)
-                .frame(width: 32, height: 30)
+                .frame(
+                    width: UIScale.dimension(32, scale: uiScale, min: 28, max: 48),
+                    height: UIScale.dimension(30, scale: uiScale, min: 26, max: 46)
+                )
                 .background(
                     showInspector ? CoastalTheme.accentSoft : CoastalTheme.surfaceSoft,
                     in: RoundedRectangle(cornerRadius: 7)
@@ -224,9 +264,12 @@ struct MeetingDetailView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.secondaryText)
-                .frame(width: 28, height: 28)
+                .frame(
+                    width: UIScale.dimension(28, scale: uiScale, min: 26, max: 44),
+                    height: UIScale.dimension(28, scale: uiScale, min: 26, max: 44)
+                )
                 .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
         }
@@ -337,7 +380,7 @@ struct MeetingDetailView: View {
             }
         } label: {
             Label("Exportar", systemImage: "square.and.arrow.up")
-                .font(.system(size: 12, weight: .medium))
+                .anotaiFont(size: 12, weight: .medium)
                 .foregroundStyle(CoastalTheme.text)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)
@@ -374,9 +417,12 @@ struct MeetingDetailView: View {
                     } label: {
                         Label("Retranscrever", systemImage: "arrow.clockwise")
                             .labelStyle(.iconOnly)
-                            .font(.system(size: 12, weight: .medium))
+                            .anotaiFont(size: 12, weight: .medium)
                             .foregroundStyle(CoastalTheme.secondaryText)
-                            .frame(width: 28, height: 28)
+                            .frame(
+                                width: UIScale.dimension(28, scale: uiScale, min: 26, max: 44),
+                                height: UIScale.dimension(28, scale: uiScale, min: 26, max: 44)
+                            )
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.anotaiPlain)
@@ -458,7 +504,7 @@ private struct MeetingMinutesPromptPane: View {
         let prompt = Enhancer.buildMeetingMinutesPrompt(meeting: meeting)
         VStack(alignment: .leading, spacing: 12) {
             Text("Copie as instruções do Resumo por IA, as anotações e a transcrição disponível. Depois, cole o texto na IA de sua preferência.")
-                .font(.system(size: 12.5))
+                .anotaiFont(size: 12.5)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -469,7 +515,7 @@ private struct MeetingMinutesPromptPane: View {
 
             ScrollView {
                 Text(prompt)
-                    .font(.system(size: 12, design: .monospaced))
+                    .anotaiFont(size: 12, design: .monospaced)
                     .foregroundStyle(CoastalTheme.bodyText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)

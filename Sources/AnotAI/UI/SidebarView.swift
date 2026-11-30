@@ -7,6 +7,7 @@ struct SidebarView: View {
     @EnvironmentObject private var recorder: RecordingController
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     @Binding var selectedMeetingID: UUID?
     @Binding var searchText: String
     let onOpenSetup: () -> Void
@@ -27,11 +28,11 @@ struct SidebarView: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "waveform")
-                        .font(.system(size: 17))
+                        .anotaiFont(size: 17)
                         .foregroundStyle(CoastalTheme.accent)
                         .accessibilityHidden(true)
                     Text("AnotAI")
-                        .font(.system(size: 16, weight: .semibold))
+                        .anotaiFont(size: 16, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Spacer()
                 }
@@ -53,10 +54,10 @@ struct SidebarView: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: recorder.isRecording ? "stop.fill" : "plus")
-                            .font(.system(size: 11, weight: .semibold))
+                            .anotaiFont(size: 11, weight: .semibold)
                             .accessibilityHidden(true)
                         Text(recorder.isRecording ? "Parar gravação" : "Nova reunião")
-                            .font(.system(size: 13, weight: .semibold))
+                            .anotaiFont(size: 13, weight: .semibold)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(recorder.isRecording ? .white : CoastalTheme.btnInkFg)
@@ -93,9 +94,12 @@ struct SidebarView: View {
                         Button("Verificar permissões…", action: onOpenSetup)
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 12, weight: .semibold))
+                            .anotaiFont(size: 12, weight: .semibold)
                             .foregroundStyle(CoastalTheme.secondaryText)
-                            .frame(width: 30, height: 32)
+                            .frame(
+                                width: UIScale.dimension(30, scale: uiScale, min: 26, max: 44),
+                                height: UIScale.dimension(32, scale: uiScale, min: 28, max: 46)
+                            )
                             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
@@ -114,7 +118,7 @@ struct SidebarView: View {
             // Search box
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12))
+                    .anotaiFont(size: 12)
                     .foregroundStyle(CoastalTheme.faintText)
                 TextField(
                     "Buscar reuniões…",
@@ -122,12 +126,12 @@ struct SidebarView: View {
                     prompt: Text("Buscar reuniões…").foregroundStyle(CoastalTheme.faintText)
                 )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .anotaiFont(size: 12.5)
                     .foregroundStyle(CoastalTheme.text)
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11))
+                            .anotaiFont(size: 11)
                             .foregroundStyle(CoastalTheme.faintText)
                     }
                     .buttonStyle(.anotaiPlain)
@@ -142,7 +146,7 @@ struct SidebarView: View {
 
             HStack {
                 Text("CATEGORIAS")
-                    .font(.system(size: 10.5, weight: .bold))
+                    .anotaiFont(size: 10.5, weight: .bold)
                     .foregroundStyle(CoastalTheme.faintText)
                 Spacer()
                 Button {
@@ -150,9 +154,12 @@ struct SidebarView: View {
                     showNewCategory = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
+                        .anotaiFont(size: 11, weight: .bold)
                         .foregroundStyle(CoastalTheme.secondaryText)
-                        .frame(width: 22, height: 22)
+                        .frame(
+                            width: UIScale.dimension(22, scale: uiScale, min: 20, max: 34),
+                            height: UIScale.dimension(22, scale: uiScale, min: 20, max: 34)
+                        )
                         .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
                 }
@@ -167,7 +174,7 @@ struct SidebarView: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if filtered.isEmpty {
                         Text(searchText.isEmpty ? "Nenhuma reunião ainda." : "Sem resultados.")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.faintText)
                             .padding(.horizontal, 14)
                             .padding(.top, 20)
@@ -189,7 +196,7 @@ struct SidebarView: View {
                         .fill((settings.hasAIConfigured || settings.isSTTReady) ? CoastalTheme.ok : CoastalTheme.faintText)
                         .frame(width: 7, height: 7)
                     Text("\(settings.activeSTTSummary) · \(settings.activeProviderSummary)")
-                        .font(.system(size: 11))
+                        .anotaiFont(size: 11)
                         .foregroundStyle(CoastalTheme.secondaryText)
                         .lineLimit(1)
                     Spacer()
@@ -205,7 +212,7 @@ struct SidebarView: View {
                             Image(systemName: "gearshape")
                             Text("Configurações")
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .anotaiFont(size: 12, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -220,7 +227,7 @@ struct SidebarView: View {
                         recorder.showToast(next == .dark ? "Tema escuro ativado" : "Tema claro ativado", duration: 1.8)
                     } label: {
                         Image(systemName: settings.themeMode == .dark ? "sun.max" : "moon")
-                            .font(.system(size: 12))
+                            .anotaiFont(size: 12)
                             .foregroundStyle(CoastalTheme.text)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5.5)
@@ -235,7 +242,7 @@ struct SidebarView: View {
                         NSApp.terminate(nil)
                     } label: {
                         Image(systemName: "power")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .anotaiFont(size: 11.5, weight: .semibold)
                             .foregroundStyle(CoastalTheme.danger)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 6.5)
@@ -336,9 +343,9 @@ struct SidebarView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                                .font(.system(size: 9, weight: .bold))
+                                .anotaiFont(size: 9, weight: .bold)
                             Text(category?.name ?? "Sem categoria")
-                                .font(.system(size: 11, weight: .semibold))
+                                .anotaiFont(size: 11, weight: .semibold)
                                 .textCase(.uppercase)
                                 .lineLimit(1)
                         }
@@ -366,9 +373,12 @@ struct SidebarView: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 10, weight: .semibold))
+                            .anotaiFont(size: 10, weight: .semibold)
                             .foregroundStyle(CoastalTheme.faintText)
-                            .frame(width: 18, height: 20)
+                            .frame(
+                                width: UIScale.dimension(18, scale: uiScale, min: 16, max: 30),
+                                height: UIScale.dimension(20, scale: uiScale, min: 18, max: 32)
+                            )
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
@@ -443,7 +453,7 @@ private struct SidebarRow: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(meeting.title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .anotaiFont(size: 13, weight: isSelected ? .semibold : .medium)
                         .foregroundStyle(CoastalTheme.text)
                         .lineLimit(1)
                     HStack(spacing: 5) {
@@ -456,7 +466,7 @@ private struct SidebarRow: View {
                                 .accessibilityLabel("Resumo por IA gerado")
                         }
                     }
-                    .font(.system(size: 11))
+                    .anotaiFont(size: 11)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 }
                 Spacer(minLength: 0)

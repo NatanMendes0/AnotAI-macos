@@ -99,4 +99,18 @@ struct UIScaleTests {
         #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [.command, .option], isNonActivatingPanel: false) == nil)
         #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [], isNonActivatingPanel: true) == nil)
     }
+
+    @Test func meetingSplitViewInspectorLimitsNeverInvert() {
+        for scale in [0.85, 1.0, 1.5, 2.0] {
+            for width: CGFloat in [960, 600, 200] {
+                let limits = MeetingSplitView<EmptyView, EmptyView>.inspectorLimits(
+                    totalWidth: width,
+                    dividerWidth: 12,
+                    scale: scale
+                )
+                #expect(limits.lowerBound >= 0)
+                #expect(limits.lowerBound <= limits.upperBound)
+            }
+        }
+    }
 }

@@ -36,10 +36,10 @@ struct RecordBar: View {
 
         return HStack(spacing: 7) {
             Image(systemName: recorder.isPaused ? "pause.fill" : "circle.fill")
-                .font(.system(size: 9))
+                .anotaiFont(size: 9)
                 .foregroundStyle(statusColor)
             Text(recorder.isPaused ? "Em pausa" : "Gravando")
-                .font(.system(size: 12.5, weight: .semibold))
+                .anotaiFont(size: 12.5, weight: .semibold)
                 .foregroundStyle(statusColor)
 
             Group {
@@ -51,7 +51,7 @@ struct RecordBar: View {
                     Text(formatClock(recorder.elapsedRecordingTime()))
                 }
             }
-            .font(.system(size: 12.5, weight: .medium).monospacedDigit())
+            .anotaiFont(size: 12.5, weight: .medium, monospacedDigit: true)
             .foregroundStyle(CoastalTheme.text)
         }
         .padding(.horizontal, 10)
@@ -75,7 +75,7 @@ struct RecordBar: View {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini)
                 Text("Transcrevendo (\(recorder.pendingChunks))")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             .fixedSize()
@@ -88,7 +88,7 @@ struct RecordBar: View {
                 Task { await recorder.togglePause() }
             } label: {
                 Label(recorder.isPaused ? "Retomar" : "Pausar", systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .anotaiFont(size: 12.5, weight: .semibold)
             }
             .buttonStyle(.anotaiStandard)
             .disabled(recorder.isChangingCapture)
@@ -97,7 +97,7 @@ struct RecordBar: View {
                 Task { await recorder.stop() }
             } label: {
                 Label("Parar", systemImage: "stop.fill")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .anotaiFont(size: 12.5, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)

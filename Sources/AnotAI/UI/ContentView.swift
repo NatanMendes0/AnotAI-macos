@@ -8,6 +8,7 @@ struct ContentView: View {
     @EnvironmentObject private var updateChecker: UpdateChecker
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     @Binding var selectedMeetingID: UUID?
 
     @State private var searchText = ""
@@ -25,7 +26,7 @@ struct ContentView: View {
                     searchText: $searchText,
                     onOpenSetup: { showSetup = true }
                 )
-                .frame(width: 226)
+                .frame(width: UIScale.dimension(226, scale: uiScale, min: 205, max: 350))
                 .frame(maxHeight: .infinity)
                 .anotaiPanel()
 
@@ -50,7 +51,7 @@ struct ContentView: View {
                             if let consent = consentNoticeText {
                                 Divider()
                                 Label(consent, systemImage: "info.circle")
-                                    .font(.system(size: 11))
+                                    .anotaiFont(size: 11)
                                     .foregroundStyle(CoastalTheme.secondaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,7 +105,7 @@ struct ContentView: View {
                     HStack {
                         Spacer()
                         Text(toast)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .anotaiFont(size: 12.5, weight: .medium)
                             .foregroundStyle(CoastalTheme.btnInkFg)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -127,6 +128,7 @@ struct ContentView: View {
             SetupSheet()
                 .environmentObject(settings)
                 .preferredColorScheme(settings.themeMode.colorScheme)
+                .environment(\.uiScale, settings.effectiveUIScale)
         }
         .onAppear {
             if SetupStatus.current(settings: settings).needsRecordingSetup {
@@ -170,26 +172,26 @@ private struct UpdateCornerBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.down.circle")
-                .font(.system(size: 17, weight: .medium))
+                .anotaiFont(size: 17, weight: .medium)
                 .foregroundStyle(CoastalTheme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Nova versão: \(info.latestVersion)")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .anotaiFont(size: 12.5, weight: .semibold)
                     .foregroundStyle(CoastalTheme.infoFg)
                 Text("Instalada: v\(info.currentVersion)")
-                    .font(.system(size: 11))
+                    .anotaiFont(size: 11)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             Button("Atualizar", action: onOpenUpdates)
                 .buttonStyle(.anotaiPlain)
-                .font(.system(size: 11.5, weight: .semibold))
+                .anotaiFont(size: 11.5, weight: .semibold)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(CoastalTheme.brand, in: RoundedRectangle(cornerRadius: 6))
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10.5, weight: .bold))
+                    .anotaiFont(size: 10.5, weight: .bold)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
             .buttonStyle(.anotaiPlain)
@@ -206,6 +208,7 @@ private struct EmptyHomeState: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var library: LibraryController
+    @Environment(\.uiScale) private var uiScale
     let onOpenSetup: () -> Void
 
     private var captureSummary: String {
@@ -227,43 +230,49 @@ private struct EmptyHomeState: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Image(systemName: "waveform")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(CoastalTheme.accent)
-                .frame(width: 44, height: 44)
-                .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Image(systemName: "waveform")
+                    .anotaiFont(size: 24, weight: .semibold)
+                    .foregroundStyle(CoastalTheme.accent)
+                    .frame(
+                        width: UIScale.dimension(44, scale: uiScale, min: 40, max: 72),
+                        height: UIScale.dimension(44, scale: uiScale, min: 40, max: 72)
+                    )
+                    .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
 
-            Text("Antes de gravar")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(CoastalTheme.text)
-                .accessibilityAddTraits(.isHeader)
-            Text("Confira a captura, a transcrição e onde a reunião será salva. Para começar, use “+ Nova reunião” na barra lateral.")
-                .font(.system(size: 14))
-                .foregroundStyle(CoastalTheme.secondaryText)
-
-            VStack(alignment: .leading, spacing: 12) {
-                summaryRow("Captura", value: captureSummary, icon: "mic")
-                summaryRow("Transcrição", value: transcriptionSummary, icon: "text.alignleft")
-                summaryRow("Pasta", value: library.location?.displayPath ?? store.baseDir.path, icon: "folder")
-                    .help(store.baseDir.path)
-            }
-            .anotaiCard(padding: 16)
-
-            if SetupStatus.current(settings: settings).needsRecordingSetup {
-                Button("Verificar permissões", action: onOpenSetup)
-                    .buttonStyle(.anotaiPlain)
-                    .font(.system(size: 13, weight: .medium))
+                Text("Antes de gravar")
+                    .anotaiFont(size: 30, weight: .semibold)
                     .foregroundStyle(CoastalTheme.text)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(CoastalTheme.border, lineWidth: 1))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Confira a captura, a transcrição e onde a reunião será salva. Para começar, use “+ Nova reunião” na barra lateral.")
+                    .anotaiFont(size: 14)
+                    .foregroundStyle(CoastalTheme.secondaryText)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    summaryRow("Captura", value: captureSummary, icon: "mic")
+                    summaryRow("Transcrição", value: transcriptionSummary, icon: "text.alignleft")
+                    summaryRow("Pasta", value: library.location?.displayPath ?? store.baseDir.path, icon: "folder")
+                        .help(store.baseDir.path)
+                }
+                .anotaiCard(padding: 16)
+
+                if SetupStatus.current(settings: settings).needsRecordingSetup {
+                    Button("Verificar permissões", action: onOpenSetup)
+                        .buttonStyle(.anotaiPlain)
+                        .anotaiFont(size: 13, weight: .medium)
+                        .foregroundStyle(CoastalTheme.text)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 9))
+                        .overlay(RoundedRectangle(cornerRadius: 9).stroke(CoastalTheme.border, lineWidth: 1))
+                }
             }
+            .frame(maxWidth: UIScale.dimension(510, scale: uiScale, min: 480, max: 760), alignment: .leading)
+            .padding(24)
+            .frame(maxWidth: .infinity, minHeight: 360)
         }
-        .frame(maxWidth: 510, alignment: .leading)
-        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -271,18 +280,18 @@ private struct EmptyHomeState: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: icon)
                 .foregroundStyle(CoastalTheme.accent)
-                .frame(width: 18)
+                .frame(width: UIScale.dimension(18, scale: uiScale, min: 16, max: 32))
                 .accessibilityHidden(true)
             Text(title)
                 .fontWeight(.semibold)
-                .frame(width: 82, alignment: .leading)
+                .frame(width: UIScale.dimension(82, scale: uiScale, min: 76, max: 150), alignment: .leading)
             Text(value)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 13))
+        .anotaiFont(size: 13)
         .accessibilityElement(children: .combine)
     }
 }
@@ -294,10 +303,10 @@ private struct WarningBanner: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(CoastalTheme.warnFg)
-            Text(text).font(.caption).foregroundStyle(CoastalTheme.warnFg)
+            Text(text).anotaiTextStyle(.caption).foregroundStyle(CoastalTheme.warnFg)
             Spacer()
             Button(action: dismiss) {
-                Image(systemName: "xmark").font(.caption2).foregroundStyle(CoastalTheme.warnFg)
+                Image(systemName: "xmark").anotaiTextStyle(.caption2).foregroundStyle(CoastalTheme.warnFg)
             }.buttonStyle(.anotaiPlain)
         }
         .padding(.horizontal, 14)
@@ -313,11 +322,11 @@ private struct ErrorBanner: View {
         HStack(spacing: 8) {
             Image(systemName: "xmark.octagon.fill")
                 .foregroundStyle(CoastalTheme.danger)
-            Text(text).font(.caption).foregroundStyle(CoastalTheme.danger)
+            Text(text).anotaiTextStyle(.caption).foregroundStyle(CoastalTheme.danger)
                 .textSelection(.enabled)
             Spacer()
             Button(action: dismiss) {
-                Image(systemName: "xmark").font(.caption2).foregroundStyle(CoastalTheme.danger)
+                Image(systemName: "xmark").anotaiTextStyle(.caption2).foregroundStyle(CoastalTheme.danger)
             }.buttonStyle(.anotaiPlain)
         }
         .padding(.horizontal, 14)
