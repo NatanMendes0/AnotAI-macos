@@ -147,13 +147,20 @@ struct UpdateInstallerTests {
         try createDummyBundle(at: targetApp, markerText: "v1")
         try createDummyBundle(at: sourceApp, markerText: "v2")
 
-        let sleeper = Process()
-        sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        sleeper.arguments = ["0.2"]
-        try sleeper.run()
+        let spawner = Process()
+        spawner.executableURL = URL(fileURLWithPath: "/bin/sh")
+        spawner.arguments = ["-c", "/bin/sleep 0.25 </dev/null >/dev/null 2>&1 & echo $!"]
+        let pidPipe = Pipe()
+        spawner.standardOutput = pidPipe
+        try spawner.run()
+        let pidData = pidPipe.fileHandleForReading.readDataToEndOfFile()
+        spawner.waitUntilExit()
+        #expect(spawner.terminationStatus == 0)
+        let pidString = String(data: pidData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let sleeperPID = try #require(Int32(pidString))
 
         let script = UpdateInstaller.buildInstallScript(
-            pid: sleeper.processIdentifier,
+            pid: sleeperPID,
             sourceApp: sourceApp,
             targetApp: targetApp,
             stagingRoot: stagingDir,
@@ -168,14 +175,13 @@ struct UpdateInstallerTests {
         runner.arguments = [scriptURL.path]
         try runner.run()
         runner.waitUntilExit()
-        sleeper.waitUntilExit()
 
         #expect(runner.terminationStatus == 0)
         let versionFile = targetApp.appendingPathComponent("Contents/Resources/version.txt")
         let content = try String(contentsOf: versionFile, encoding: .utf8)
         #expect(content == "v2")
         #expect(!FileManager.default.fileExists(atPath: stagingDir.path))
-        let backupPath = "\(targetApp.path).backup.\(sleeper.processIdentifier)"
+        let backupPath = "\(targetApp.path).backup.\(sleeperPID)"
         #expect(!FileManager.default.fileExists(atPath: backupPath))
     }
 
@@ -297,7 +303,7 @@ struct UpdateInstallerTests {
         let zipURL = root.appendingPathComponent("valid.zip")
         let zipProc = Process()
         zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        zipProc.arguments = ["-c", "-k", "--keepParent", srcParent.path, zipURL.path]
+        zipProc.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", srcParent.path, zipURL.path]
         try zipProc.run()
         zipProc.waitUntilExit()
         #expect(zipProc.terminationStatus == 0)
@@ -394,7 +400,7 @@ struct UpdateInstallerTests {
         let zipURL = stagingDir.appendingPathComponent("anotAI-v1.7.3.zip")
         let zipProc = Process()
         zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        zipProc.arguments = ["-c", "-k", "--keepParent", appSource.path, zipURL.path]
+        zipProc.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", appSource.path, zipURL.path]
         try zipProc.run()
         zipProc.waitUntilExit()
 
