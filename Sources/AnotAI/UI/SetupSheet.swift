@@ -26,76 +26,84 @@ struct SetupSheet: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.uiScale) private var uiScale
     @State private var status: SetupStatus?
     @State private var refreshTimer: Timer?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "mic")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(CoastalTheme.accent)
-                    .frame(width: 42, height: 42)
-                    .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Configurar o AnotAI").font(.title2.weight(.semibold))
-                    Text("Escolha quais fontes de áudio o AnotAI pode capturar.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    Image(systemName: "mic")
+                        .anotaiFont(size: 22, weight: .semibold)
+                        .foregroundStyle(CoastalTheme.accent)
+                        .frame(
+                            width: UIScale.dimension(42, scale: uiScale, min: 38, max: 68),
+                            height: UIScale.dimension(42, scale: uiScale, min: 38, max: 68)
+                        )
+                        .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Configurar o AnotAI").anotaiTextStyle(.title2, weight: .semibold)
+                        Text("Escolha quais fontes de áudio o AnotAI pode capturar.")
+                            .anotaiTextStyle(.body)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.bottom, 16)
+
+                if let s = status {
+                    VStack(spacing: 10) {
+                        SetupRow(
+                            done: s.micGranted,
+                            title: "Microfone",
+                            detail: "Sua voz aparece como “Eu” na transcrição.",
+                            actionLabel: s.micUndetermined ? "Permitir" : "Abrir Ajustes"
+                        ) {
+                            if s.micUndetermined {
+                                Task { _ = await Permissions.ensureMicAccess(); refresh() }
+                            } else {
+                                Permissions.openMicSettings()
+                            }
+                        }
+                        SetupRow(
+                            done: s.screenGranted,
+                            title: "Áudio do sistema",
+                            detail: "O áudio do Mac aparece como “Outros”. Ative em Gravação de Tela e Áudio do Sistema e reinicie o AnotAI. A captura é de áudio.",
+                            actionLabel: "Ativar"
+                        ) {
+                            if !Permissions.requestScreenCapture() {
+                                Permissions.openScreenCaptureSettings()
+                            }
+                            refresh()
+                        }
+                        SetupRow(
+                            done: s.aiReady,
+                            title: "IA para aprimoramento (opcional)",
+                            detail: "Configure um provedor local ou na nuvem para gerar o Resumo por IA e fazer perguntas sobre a reunião.",
+                            actionLabel: "Abrir Ajustes de IA"
+                        ) {
+                            openAISettings()
+                        }
+                    }
+                }
+
+                HStack {
+                    Text("Os arquivos seguem a pasta escolhida. A transcrição ou a IA na nuvem enviam áudio ou texto ao provedor configurado.")
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Concluir") { dismiss() }
+                        .buttonStyle(.anotaiPrimary)
+                        .keyboardShortcut(.defaultAction)
                 }
+                .padding(.top, 16)
             }
-            .padding(.bottom, 16)
-
-            if let s = status {
-                VStack(spacing: 10) {
-                    SetupRow(
-                        done: s.micGranted,
-                        title: "Microfone",
-                        detail: "Sua voz aparece como “Eu” na transcrição.",
-                        actionLabel: s.micUndetermined ? "Permitir" : "Abrir Ajustes"
-                    ) {
-                        if s.micUndetermined {
-                            Task { _ = await Permissions.ensureMicAccess(); refresh() }
-                        } else {
-                            Permissions.openMicSettings()
-                        }
-                    }
-                    SetupRow(
-                        done: s.screenGranted,
-                        title: "Áudio do sistema",
-                        detail: "O áudio do Mac aparece como “Outros”. Ative em Gravação de Tela e Áudio do Sistema e reinicie o AnotAI. A captura é de áudio.",
-                        actionLabel: "Ativar"
-                    ) {
-                        if !Permissions.requestScreenCapture() {
-                            Permissions.openScreenCaptureSettings()
-                        }
-                        refresh()
-                    }
-                    SetupRow(
-                        done: s.aiReady,
-                        title: "IA para aprimoramento (opcional)",
-                        detail: "Configure um provedor local ou na nuvem para gerar o Resumo por IA e fazer perguntas sobre a reunião.",
-                        actionLabel: "Abrir Ajustes de IA"
-                    ) {
-                        openAISettings()
-                    }
-                }
-            }
-
-            HStack {
-                Text("Os arquivos seguem a pasta escolhida. A transcrição ou a IA na nuvem enviam áudio ou texto ao provedor configurado.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Concluir") { dismiss() }
-                    .buttonStyle(.anotaiPrimary)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.top, 16)
+            .padding(24)
         }
-        .padding(24)
-        .frame(width: 560)
+        .frame(width: UIScale.dimension(560, scale: uiScale, min: 520, max: 780))
+        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) * 0.85)
         .background(CoastalTheme.background)
         .onAppear {
             refresh()
@@ -131,14 +139,14 @@ struct SetupRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
+                .anotaiTextStyle(.title3)
                 .foregroundStyle(done ? CoastalTheme.ok : CoastalTheme.secondaryText)
                 .padding(.top, 1)
                 .accessibilityLabel(done ? "Configurado" : "Pendente")
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium))
+                Text(title).anotaiTextStyle(.body, weight: .medium)
                 Text(detail)
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -113,4 +113,17 @@ struct UIScaleTests {
             }
         }
     }
+
+    @Test func settingsWindowSizingClampsToVisibleScreen() {
+        let largeScreen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let normalSize = SettingsWindowSizing.dimensions(scale: 1.0, visibleFrame: largeScreen)
+        #expect(normalSize == CGSize(width: 760, height: 580))
+
+        let smallScreen = CGRect(x: 0, y: 0, width: 1280, height: 720)
+        let zoomedSize = SettingsWindowSizing.dimensions(scale: 2.0, visibleFrame: smallScreen)
+        #expect(zoomedSize.width <= 1280 * 0.92 + 0.5)
+        #expect(zoomedSize.height <= 720 * 0.92 + 0.5)
+        #expect(zoomedSize.width >= 760)
+        #expect(zoomedSize.height >= 580)
+    }
 }

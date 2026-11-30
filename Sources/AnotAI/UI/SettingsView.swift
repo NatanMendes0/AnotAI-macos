@@ -1,6 +1,22 @@
 import SwiftUI
 import AppKit
 
+enum SettingsWindowSizing {
+    static func dimensions(scale: Double, visibleFrame: CGRect?) -> CGSize {
+        let scaledWidth = UIScale.dimension(760, scale: scale, min: 700, max: 1320)
+        let scaledHeight = UIScale.dimension(580, scale: scale, min: 540, max: 1000)
+        guard let visibleFrame else {
+            return CGSize(width: scaledWidth, height: scaledHeight)
+        }
+        let maxWidth = max(760, (visibleFrame.width * 0.92).rounded(.down))
+        let maxHeight = max(580, (visibleFrame.height * 0.92).rounded(.down))
+        return CGSize(
+            width: min(scaledWidth, maxWidth),
+            height: min(scaledHeight, maxHeight)
+        )
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: MeetingStore
@@ -8,6 +24,7 @@ struct SettingsView: View {
     @EnvironmentObject private var templateStore: TemplateStore
     @EnvironmentObject private var mcpManager: MCPServerManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
 
     @AppStorage("settingsSelectedTab") private var selectedTabRaw: String = SettingsTab.ai.rawValue
 
@@ -53,55 +70,64 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        let windowSize = SettingsWindowSizing.dimensions(
+            scale: uiScale,
+            visibleFrame: NSScreen.main?.visibleFrame
+        )
         HStack(spacing: 0) {
             // Left tab list (matching Windows Settings modal)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Configurações")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .anotaiFont(size: 15, weight: .bold, design: .rounded)
                     .foregroundStyle(CoastalTheme.text)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 8)
 
-                ForEach(SettingsTab.allCases) { tab in
-                    Button {
-                        selectedTab = tab
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: tab.icon)
-                                .frame(width: 16)
-                            Text(tab.title)
-                                .font(.system(size: 13, weight: selectedTab == tab ? .semibold : .medium))
-                            Spacer()
-                            if tab == .updates && updateChecker.availableUpdate != nil {
-                                Circle().fill(CoastalTheme.infoFg).frame(width: 7, height: 7)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(SettingsTab.allCases) { tab in
+                            Button {
+                                selectedTab = tab
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: tab.icon)
+                                        .anotaiFont(size: 13)
+                                        .frame(width: UIScale.dimension(16, scale: uiScale, min: 14, max: 28))
+                                    Text(tab.title)
+                                        .anotaiFont(size: 13, weight: selectedTab == tab ? .semibold : .medium)
+                                    Spacer()
+                                    if tab == .updates && updateChecker.availableUpdate != nil {
+                                        Circle().fill(CoastalTheme.infoFg).frame(width: 7, height: 7)
+                                    }
+                                }
+                                .foregroundStyle(selectedTab == tab ? CoastalTheme.text : CoastalTheme.secondaryText)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(
+                                    selectedTab == tab ? CoastalTheme.surface : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 7)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .stroke(selectedTab == tab ? CoastalTheme.separator : Color.clear, lineWidth: 1)
+                                )
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.anotaiPlain)
+                            .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                         }
-                        .foregroundStyle(selectedTab == tab ? CoastalTheme.text : CoastalTheme.secondaryText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(
-                            selectedTab == tab ? CoastalTheme.surface : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 7)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7)
-                                .stroke(selectedTab == tab ? CoastalTheme.separator : Color.clear, lineWidth: 1)
-                        )
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.anotaiPlain)
-                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Text("AnotAI v\(AppVersion.current)")
-                    .font(.caption2)
+                    .anotaiTextStyle(.caption2)
                     .foregroundStyle(CoastalTheme.faintText)
                     .padding(.horizontal, 10)
             }
             .padding(12)
-            .frame(width: 186)
+            .frame(width: UIScale.dimension(186, scale: uiScale, min: 175, max: 290))
             .background(CoastalTheme.surfaceSoft)
             .animation(reduceMotion ? nil : WorkspaceMotion.content, value: selectedTab)
 
@@ -119,7 +145,7 @@ struct SettingsView: View {
                 .animation(reduceMotion ? nil : WorkspaceMotion.content, value: selectedTab)
             }
         }
-        .frame(width: 760, height: 580)
+        .frame(width: windowSize.width, height: windowSize.height)
     }
 
     private func sectionScrollView(width: CGFloat) -> some View {
@@ -151,15 +177,17 @@ private struct GeneralSettingsTab: View {
     @EnvironmentObject private var recorder: RecordingController
     @State private var libraryDraft: LibraryLocationDraft?
 
+    @Environment(\.uiScale) private var uiScale
+
     var body: some View {
         Text("Geral")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tema da interface")
-                    .font(.system(size: 13, weight: .semibold))
+                    .anotaiFont(size: 13, weight: .semibold)
                     .foregroundStyle(CoastalTheme.text)
                 Picker("", selection: Binding(
                     get: { settings.themeMode },
@@ -178,10 +206,10 @@ private struct GeneralSettingsTab: View {
             Toggle(isOn: $settings.autoEnhanceOnStop) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Aprimorar e gerar título automaticamente ao parar a gravação")
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Assim que os últimos blocos do Whisper terminarem, a IA gera o Resumo por IA e renomeia a reunião.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
             }
@@ -190,31 +218,69 @@ private struct GeneralSettingsTab: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Pasta de gravações")
-                    .font(.system(size: 13, weight: .medium))
+                    .anotaiFont(size: 13, weight: .medium)
                     .foregroundStyle(CoastalTheme.text)
                 Text(library.location?.displayPath ?? "Escolha uma pasta na apresentação inicial.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
                     .textSelection(.enabled)
 
                 if library.location != nil {
-                    HStack {
-                        Group {
-                            Button("Alterar pasta…") { openLocation(library.location ?? .suggested(), chooseFolder: true) }
-                            Button("Restaurar padrão…") { openLocation(.suggested()) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Group {
+                                Button("Alterar pasta…") { openLocation(library.location ?? .suggested(), chooseFolder: true) }
+                                Button("Restaurar padrão…") { openLocation(.suggested()) }
+                            }
+                            .disabled(!store.canWrite || recorder.hasLibraryWork || store.libraryWorkCount > 0)
+                            Button("Abrir no Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([store.meetingsDir])
+                            }
+                            .disabled(!store.isAvailable)
                         }
-                        .disabled(!store.canWrite || recorder.hasLibraryWork || store.libraryWorkCount > 0)
-                        Button("Abrir no Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([store.meetingsDir])
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Button("Alterar pasta…") { openLocation(library.location ?? .suggested(), chooseFolder: true) }
+                                Button("Restaurar padrão…") { openLocation(.suggested()) }
+                            }
+                            .disabled(!store.canWrite || recorder.hasLibraryWork || store.libraryWorkCount > 0)
+                            Button("Abrir no Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([store.meetingsDir])
+                            }
+                            .disabled(!store.isAvailable)
                         }
-                        .disabled(!store.isAvailable)
                     }
                     if let error = library.accessError {
-                        Text(error).font(.caption).foregroundStyle(CoastalTheme.danger)
+                        Text(error).anotaiTextStyle(.caption).foregroundStyle(CoastalTheme.danger)
                     } else if recorder.hasLibraryWork || store.libraryWorkCount > 0 {
                         Text("Aguarde o fim da gravação ou da operação em andamento para trocar a pasta.")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
+                    }
+                }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Tamanho do texto e zoom")
+                    .anotaiFont(size: 13, weight: .semibold)
+                    .foregroundStyle(CoastalTheme.text)
+                Text("Aumenta ou reduz textos e controles em todo o app (⌘+, ⌘- e ⌘0).")
+                    .anotaiTextStyle(.caption)
+                    .foregroundStyle(CoastalTheme.secondaryText)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        zoomStepControls
+                        Spacer(minLength: 8)
+                        zoomResetButton
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        zoomStepControls
+                        zoomResetButton
                     }
                 }
             }
@@ -232,7 +298,61 @@ private struct GeneralSettingsTab: View {
             LibraryLocationForm(mode: .change, initial: choice.initial, source: choice.source,
                                 openPickerInitially: choice.openPickerInitially) { libraryDraft = nil }
                 .interactiveDismissDisabled(store.isChanging)
+                .environment(\.uiScale, settings.effectiveUIScale)
         }
+    }
+
+    private var zoomStepControls: some View {
+        let nearest = AppZoom.levels.min(by: {
+            abs($0 - settings.effectiveUIScale) < abs($1 - settings.effectiveUIScale)
+        }) ?? AppZoom.defaultScale
+
+        return HStack(spacing: 6) {
+            Button {
+                settings.zoomOut()
+            } label: {
+                Image(systemName: "minus")
+                    .frame(
+                        width: UIScale.dimension(18, scale: uiScale, min: 16, max: 28),
+                        height: UIScale.dimension(16, scale: uiScale, min: 14, max: 26)
+                    )
+            }
+            .disabled(!settings.canZoomOut)
+            .accessibilityLabel("Diminuir zoom")
+            .help("Diminuir zoom (⌘-)")
+
+            Picker("Nível de zoom", selection: Binding(
+                get: { nearest },
+                set: { settings.setZoom($0) }
+            )) {
+                ForEach(AppZoom.levels, id: \.self) { level in
+                    Text(AppZoom.percentageLabel(for: level)).tag(level)
+                }
+            }
+            .labelsHidden()
+            .frame(width: UIScale.dimension(96, scale: uiScale, min: 88, max: 150))
+
+            Button {
+                settings.zoomIn()
+            } label: {
+                Image(systemName: "plus")
+                    .frame(
+                        width: UIScale.dimension(18, scale: uiScale, min: 16, max: 28),
+                        height: UIScale.dimension(16, scale: uiScale, min: 14, max: 26)
+                    )
+            }
+            .disabled(!settings.canZoomIn)
+            .accessibilityLabel("Aumentar zoom")
+            .help("Aumentar zoom (⌘+)")
+        }
+    }
+
+    private var zoomResetButton: some View {
+        Button("Restaurar padrão") {
+            settings.resetZoom()
+        }
+        .disabled(settings.isDefaultZoom)
+        .help("Tamanho padrão 100% (⌘0)")
     }
 
     private func openLocation(_ initial: LibraryLocation, chooseFolder: Bool = false) {
@@ -246,6 +366,7 @@ private struct GeneralSettingsTab: View {
 
 private struct TranscriptionSettingsTab: View {
     @EnvironmentObject private var settings: AppSettings
+    @Environment(\.uiScale) private var uiScale
     @StateObject private var downloader = ModelDownloader()
     @State private var installed: Set<String> = []
     @State private var testingCloud = false
@@ -263,13 +384,13 @@ private struct TranscriptionSettingsTab: View {
 
     var body: some View {
         Text("Transcrição")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         // Engine Picker
         VStack(alignment: .leading, spacing: 10) {
             Text("Motor de transcrição")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             Picker("", selection: Binding(
                 get: { settings.sttEngine },
@@ -286,7 +407,7 @@ private struct TranscriptionSettingsTab: View {
 
             if settings.sttEngine == .groq {
                 Text("💡 Groq Whisper API é gratuito com conta em console.groq.com e ultrarrápido (whisper-large-v3-turbo). Se você já salvou chaves Groq em Modelos de IA, pode deixar as chaves abaixo em branco para reutilizá-las automaticamente.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.infoFg)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,7 +415,7 @@ private struct TranscriptionSettingsTab: View {
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.infoBorder, lineWidth: 1))
             } else if settings.sttEngine != .local {
                 Text("Se você já configurou a chave deste provedor na aba Modelos de IA, pode deixar em branco aqui para reutilizá-la automaticamente.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
         }
@@ -305,7 +426,7 @@ private struct TranscriptionSettingsTab: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("Configuração da API (\(settings.sttEngine.shortLabel))")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .anotaiFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Spacer()
                     Button {
@@ -326,14 +447,16 @@ private struct TranscriptionSettingsTab: View {
                     MultiKeyEditor(keys: $settings.sttGroqKeys, placeholder: "gsk_... (opcional se já salvou em IA)")
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Modelo Whisper Groq")
-                            .font(.caption.weight(.medium))
+                            .anotaiTextStyle(.caption, weight: .medium)
                             .foregroundStyle(CoastalTheme.secondaryText)
                         TextField("whisper-large-v3-turbo", text: $settings.sttGroqModel)
                             .textFieldStyle(.roundedBorder)
-                        HStack(spacing: 6) {
-                            ForEach(AppSettings.sttGroqModels, id: \.self) { m in
-                                PresetChip(label: m, active: settings.sttGroqModel == m) {
-                                    settings.sttGroqModel = m
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(AppSettings.sttGroqModels, id: \.self) { m in
+                                    PresetChip(label: m, active: settings.sttGroqModel == m) {
+                                        settings.sttGroqModel = m
+                                    }
                                 }
                             }
                         }
@@ -342,14 +465,16 @@ private struct TranscriptionSettingsTab: View {
                     MultiKeyEditor(keys: $settings.sttOpenAIKeys, placeholder: "sk-... (opcional se já salvou em IA)")
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Modelo OpenAI STT")
-                            .font(.caption.weight(.medium))
+                            .anotaiTextStyle(.caption, weight: .medium)
                             .foregroundStyle(CoastalTheme.secondaryText)
                         TextField("whisper-1", text: $settings.sttOpenAIModel)
                             .textFieldStyle(.roundedBorder)
-                        HStack(spacing: 6) {
-                            ForEach(AppSettings.sttOpenAIModels, id: \.self) { m in
-                                PresetChip(label: m, active: settings.sttOpenAIModel == m) {
-                                    settings.sttOpenAIModel = m
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(AppSettings.sttOpenAIModels, id: \.self) { m in
+                                    PresetChip(label: m, active: settings.sttOpenAIModel == m) {
+                                        settings.sttOpenAIModel = m
+                                    }
                                 }
                             }
                         }
@@ -359,14 +484,14 @@ private struct TranscriptionSettingsTab: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("Modelo OpenRouter STT")
-                                .font(.caption.weight(.medium))
+                                .anotaiTextStyle(.caption, weight: .medium)
                                 .foregroundStyle(CoastalTheme.secondaryText)
                             Spacer()
                             Button(loadingOrModels ? "Buscando…" : "Listar modelos") {
                                 loadOpenRouterModels()
                             }
                             .buttonStyle(.anotaiPlain)
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.infoFg)
                             .disabled(loadingOrModels)
                         }
@@ -391,10 +516,10 @@ private struct TranscriptionSettingsTab: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Modo de envio na nuvem")
-                            .font(.system(size: 13, weight: .semibold))
+                            .anotaiFont(size: 13, weight: .semibold)
                             .foregroundStyle(CoastalTheme.text)
                         Text("Lotes maiores economizam requisições de API (limite seguro ~18 MB).")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
                     Spacer()
@@ -405,23 +530,23 @@ private struct TranscriptionSettingsTab: View {
                         Text("Lote 8 min (máx. Groq)").tag(480.0)
                     }
                     .labelsHidden()
-                    .frame(width: 210)
+                    .frame(width: UIScale.dimension(210, scale: uiScale, min: 190, max: 320))
                 }
 
                 Toggle(isOn: $settings.sttCloudFallback) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Usar Whisper local como reserva automática (fallback)")
-                            .font(.system(size: 13, weight: .medium))
+                            .anotaiFont(size: 13, weight: .medium)
                             .foregroundStyle(CoastalTheme.text)
                         Text("Se a API ficar offline ou atingir o limite, continua transcrevendo localmente.")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
                 }
 
                 if let msg = cloudTestMsg {
                     Text(msg)
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(cloudTestOK ? CoastalTheme.ok : CoastalTheme.danger)
                         .textSelection(.enabled)
                 }
@@ -434,10 +559,10 @@ private struct TranscriptionSettingsTab: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Idioma da fala")
-                        .font(.system(size: 13, weight: .semibold))
+                        .anotaiFont(size: 13, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Português melhora muito a precisão tanto no Whisper local quanto na nuvem.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
                 Spacer()
@@ -447,7 +572,7 @@ private struct TranscriptionSettingsTab: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 210)
+                .frame(width: UIScale.dimension(210, scale: uiScale, min: 190, max: 320))
             }
 
             if settings.sttEngine == .local {
@@ -456,10 +581,10 @@ private struct TranscriptionSettingsTab: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Tamanho do bloco local")
-                            .font(.system(size: 13, weight: .semibold))
+                            .anotaiFont(size: 13, weight: .semibold)
                             .foregroundStyle(CoastalTheme.text)
                         Text("Intervalo de corte (em silêncio) para atualizar a transcrição ao vivo.")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
                     Spacer()
@@ -470,7 +595,7 @@ private struct TranscriptionSettingsTab: View {
                         Text("45 s (mais contexto)").tag(45.0)
                     }
                     .labelsHidden()
-                    .frame(width: 190)
+                    .frame(width: UIScale.dimension(190, scale: uiScale, min: 175, max: 300))
                 }
             }
         }
@@ -479,7 +604,7 @@ private struct TranscriptionSettingsTab: View {
         // Local whisper.cpp binary + models (always available for local or fallback)
         VStack(alignment: .leading, spacing: 10) {
             Text(settings.sttEngine == .local ? "Mecanismo Whisper Local (whisper-cli)" : "Reserva Local (whisper-cli + modelos ggml)")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
 
             let binary = settings.resolveWhisperBinary()
@@ -489,7 +614,7 @@ private struct TranscriptionSettingsTab: View {
                 Text(binary != nil
                      ? "whisper-cli encontrado em \(binary!.path)"
                      : "whisper-cli não encontrado. Instale com: brew install whisper-cpp")
-                    .font(.system(size: 12.5))
+                    .anotaiFont(size: 12.5)
                     .foregroundStyle(CoastalTheme.text)
                 Spacer()
                 if binary == nil {
@@ -503,7 +628,7 @@ private struct TranscriptionSettingsTab: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Caminho personalizado do whisper-cli (opcional)")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 TextField("/opt/homebrew/bin/whisper-cli", text: $settings.whisperPathOverride)
                     .textFieldStyle(.roundedBorder)
@@ -513,13 +638,13 @@ private struct TranscriptionSettingsTab: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Text("Modelos Whisper Locais (ggml)")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
 
             if settings.modelURL == nil {
                 Label("O modelo selecionado não está instalado. Baixe um modelo abaixo para usar a transcrição local.",
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.danger)
             }
 
@@ -540,10 +665,10 @@ private struct TranscriptionSettingsTab: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.label)
-                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                            .anotaiFont(size: 13, weight: isSelected ? .semibold : .regular)
                             .foregroundStyle(CoastalTheme.text)
                         Text("\(model.id) · \(model.sizeMB) MB")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
 
@@ -560,7 +685,7 @@ private struct TranscriptionSettingsTab: View {
                                 .controlSize(.small)
                         } else {
                             Text("Ativo")
-                                .font(.caption.weight(.semibold))
+                                .anotaiTextStyle(.caption, weight: .semibold)
                                 .foregroundStyle(CoastalTheme.ok)
                         }
                         Button {
@@ -583,7 +708,7 @@ private struct TranscriptionSettingsTab: View {
             }
 
             if let err = downloader.error {
-                Text(err).font(.caption).foregroundStyle(CoastalTheme.danger)
+                Text(err).anotaiTextStyle(.caption).foregroundStyle(CoastalTheme.danger)
             }
         }
         .anotaiCard()
@@ -635,16 +760,16 @@ private struct AISettingsTab: View {
 
     var body: some View {
         Text("Modelos de IA")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         // Tip card recommending Groq (matching Windows README/UI)
         VStack(alignment: .leading, spacing: 4) {
             Text("💡 Dica: Groq gratuito e ultrarrápido")
-                .font(.system(size: 12.5, weight: .bold))
+                .anotaiFont(size: 12.5, weight: .bold)
                 .foregroundStyle(CoastalTheme.infoFg)
             Text("Crie uma conta gratuita em console.groq.com, gere uma ou mais chaves de API (gsk_...) e use o modelo recomendado qwen/qwen3.8-27b. Você também pode combinar Groq, Gemini, OpenAI, Claude ou Ollama local.")
-                .font(.caption)
+                .anotaiTextStyle(.caption)
                 .foregroundStyle(CoastalTheme.infoFg)
         }
         .padding(12)
@@ -655,7 +780,7 @@ private struct AISettingsTab: View {
         // Active Provider selector
         VStack(alignment: .leading, spacing: 8) {
             Text("Provedor ativo para ✨ Aprimorar, Perguntar e Títulos")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             Picker("", selection: Binding(
                 get: { settings.aiProvider },
@@ -669,7 +794,7 @@ private struct AISettingsTab: View {
 
             if settings.aiProvider == .auto {
                 Text("No modo Automático, o AnotAI prioriza nesta ordem: Groq → Gemini → Anthropic → OpenAI → Ollama.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
         }
@@ -691,7 +816,7 @@ private struct AISettingsTab: View {
             )
             VStack(alignment: .leading, spacing: 4) {
                 Text("Modelo Groq")
-                    .font(.caption.weight(.medium))
+                    .anotaiTextStyle(.caption, weight: .medium)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 TextField("qwen/qwen3.8-27b", text: $settings.groqModel)
                     .textFieldStyle(.roundedBorder)
@@ -723,14 +848,16 @@ private struct AISettingsTab: View {
             )
             VStack(alignment: .leading, spacing: 4) {
                 Text("Modelo Gemini")
-                    .font(.caption.weight(.medium))
+                    .anotaiTextStyle(.caption, weight: .medium)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 TextField("gemini-2.5-flash", text: $settings.geminiModel)
                     .textFieldStyle(.roundedBorder)
-                HStack(spacing: 6) {
-                    ForEach(AppSettings.geminiRecommendedModels, id: \.self) { m in
-                        PresetChip(label: m, active: settings.geminiModel == m) {
-                            settings.geminiModel = m
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(AppSettings.geminiRecommendedModels, id: \.self) { m in
+                            PresetChip(label: m, active: settings.geminiModel == m) {
+                                settings.geminiModel = m
+                            }
                         }
                     }
                 }
@@ -754,23 +881,25 @@ private struct AISettingsTab: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Base URL")
-                        .font(.caption.weight(.medium))
+                        .anotaiTextStyle(.caption, weight: .medium)
                         .foregroundStyle(CoastalTheme.secondaryText)
                     TextField("https://api.openai.com/v1", text: $settings.openAIBaseURL)
                         .textFieldStyle(.roundedBorder)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Modelo")
-                        .font(.caption.weight(.medium))
+                        .anotaiTextStyle(.caption, weight: .medium)
                         .foregroundStyle(CoastalTheme.secondaryText)
                     TextField("gpt-4o-mini", text: $settings.openAIModel)
                         .textFieldStyle(.roundedBorder)
                 }
             }
-            HStack(spacing: 6) {
-                ForEach(AppSettings.openAIRecommendedModels, id: \.self) { m in
-                    PresetChip(label: m, active: settings.openAIModel == m) {
-                        settings.openAIModel = m
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(AppSettings.openAIRecommendedModels, id: \.self) { m in
+                        PresetChip(label: m, active: settings.openAIModel == m) {
+                            settings.openAIModel = m
+                        }
                     }
                 }
             }
@@ -792,7 +921,7 @@ private struct AISettingsTab: View {
             )
             VStack(alignment: .leading, spacing: 4) {
                 Text("Modelo Claude")
-                    .font(.caption.weight(.medium))
+                    .anotaiTextStyle(.caption, weight: .medium)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 Picker("", selection: $settings.anthropicModel) {
                     ForEach(AppSettings.anthropicModels, id: \.id) { m in
@@ -816,14 +945,14 @@ private struct AISettingsTab: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("URL do Servidor")
-                        .font(.caption.weight(.medium))
+                        .anotaiTextStyle(.caption, weight: .medium)
                         .foregroundStyle(CoastalTheme.secondaryText)
                     TextField("http://localhost:11434", text: $settings.ollamaBaseURL)
                         .textFieldStyle(.roundedBorder)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Modelo Ollama")
-                        .font(.caption.weight(.medium))
+                        .anotaiTextStyle(.caption, weight: .medium)
                         .foregroundStyle(CoastalTheme.secondaryText)
                     HStack(spacing: 6) {
                         TextField("qwen3:8b", text: $settings.ollamaModel)
@@ -885,10 +1014,10 @@ private struct ProviderCard<Content: View>: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .anotaiFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Text(subtitle)
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
                 Spacer()
@@ -907,7 +1036,7 @@ private struct ProviderCard<Content: View>: View {
 
             if let status {
                 Text(status)
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(isError ? CoastalTheme.danger : CoastalTheme.ok)
                     .textSelection(.enabled)
             }
@@ -918,6 +1047,7 @@ private struct ProviderCard<Content: View>: View {
 
 private struct MultiKeyEditor: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
     @Binding var keys: [String]
     let placeholder: String
     @State private var reveal = false
@@ -926,7 +1056,7 @@ private struct MultiKeyEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Chaves de API (Keychain)")
-                    .font(.caption.weight(.medium))
+                    .anotaiTextStyle(.caption, weight: .medium)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 Spacer()
                 Button {
@@ -937,7 +1067,7 @@ private struct MultiKeyEditor: View {
                         .animation(reduceMotion ? nil : WorkspaceMotion.content, value: reveal)
                 }
                 .buttonStyle(.anotaiPlain)
-                .font(.caption)
+                .anotaiTextStyle(.caption)
                 .foregroundStyle(CoastalTheme.infoFg)
             }
 
@@ -945,9 +1075,9 @@ private struct MultiKeyEditor: View {
             ForEach(displayIndices, id: \.self) { idx in
                 HStack(spacing: 6) {
                     Text("#\(idx + 1)")
-                        .font(.caption.monospacedDigit())
+                        .anotaiTextStyle(.caption, monospacedDigit: true)
                         .foregroundStyle(CoastalTheme.faintText)
-                        .frame(width: 24, alignment: .leading)
+                        .frame(width: UIScale.dimension(24, scale: uiScale, min: 22, max: 40), alignment: .leading)
 
                     Group {
                         if reveal {
@@ -979,7 +1109,7 @@ private struct MultiKeyEditor: View {
                 }
             } label: {
                 Label("Adicionar outra chave de API", systemImage: "plus.circle")
-                    .font(.caption.weight(.medium))
+                    .anotaiTextStyle(.caption, weight: .medium)
             }
             .buttonStyle(.anotaiPlain)
             .foregroundStyle(CoastalTheme.accent)
@@ -1015,7 +1145,7 @@ private struct PresetChip: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.caption2.weight(active ? .semibold : .regular))
+                .anotaiTextStyle(.caption2, weight: active ? .semibold : .regular)
                 .foregroundStyle(active ? CoastalTheme.btnInkFg : CoastalTheme.secondaryText)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3.5)
@@ -1030,26 +1160,27 @@ private struct PresetChip: View {
 
 private struct TemplatesSettingsTab: View {
     @EnvironmentObject private var templateStore: TemplateStore
+    @Environment(\.uiScale) private var uiScale
     @State private var name = ""
     @State private var desc = ""
     @State private var sectionsText = "Resumo Executivo: Principais conclusões\nDecisões: Tudo o que foi acordado\nPlano de Ação: Tarefas, responsáveis e prazos"
 
     var body: some View {
         Text("Modelos de Notas (Templates)")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         VStack(alignment: .leading, spacing: 10) {
             Text("Modelos Padrão")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             ForEach(MeetingTemplate.builtin) { tpl in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tpl.name)
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text(tpl.description)
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
                 .padding(.vertical, 2)
@@ -1059,19 +1190,19 @@ private struct TemplatesSettingsTab: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Text("Seus Modelos Personalizados")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
 
             if templateStore.customTemplates.isEmpty {
                 Text("Nenhum modelo personalizado criado ainda.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
             } else {
                 ForEach(templateStore.customTemplates) { tpl in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tpl.name).font(.system(size: 13, weight: .medium)).foregroundStyle(CoastalTheme.text)
-                            Text("\(tpl.sections.count) seções").font(.caption).foregroundStyle(CoastalTheme.secondaryText)
+                            Text(tpl.name).anotaiFont(size: 13, weight: .medium).foregroundStyle(CoastalTheme.text)
+                            Text("\(tpl.sections.count) seções").anotaiTextStyle(.caption).foregroundStyle(CoastalTheme.secondaryText)
                         }
                         Spacer()
                         Button {
@@ -1087,18 +1218,18 @@ private struct TemplatesSettingsTab: View {
             Divider()
 
             Text("Criar novo modelo")
-                .font(.caption.weight(.semibold))
+                .anotaiTextStyle(.caption, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             TextField("Nome (ex.: Comitê de TI)", text: $name)
                 .textFieldStyle(.roundedBorder)
             TextField("Descrição curta", text: $desc)
                 .textFieldStyle(.roundedBorder)
             Text("Seções (uma por linha, formato `Título: instrução`):")
-                .font(.caption)
+                .anotaiTextStyle(.caption)
                 .foregroundStyle(CoastalTheme.secondaryText)
             TextEditor(text: $sectionsText)
-                .font(.system(size: 12, design: .monospaced))
-                .frame(height: 80)
+                .anotaiFont(size: 12, design: .monospaced)
+                .frame(height: UIScale.dimension(80, scale: uiScale, min: 76, max: 140))
                 .padding(6)
                 .background(CoastalTheme.surfaceSoft, in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(CoastalTheme.separator, lineWidth: 1))
@@ -1138,17 +1269,17 @@ private struct RecordingSettingsTab: View {
 
     var body: some View {
         Text("Gravação e Áudio")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: $settings.showFloatingRecordingControls) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Mostrar controle flutuante durante a gravação")
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Pause, pare e faça anotações rápidas sobre as outras janelas. Arraste o controle para posicioná-lo na tela.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
             }
@@ -1159,10 +1290,10 @@ private struct RecordingSettingsTab: View {
             Toggle(isOn: $settings.captureSystemAudio) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Capturar áudio do sistema (ScreenCaptureKit)")
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Registra os outros participantes da chamada como “Outros”.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
             }
@@ -1172,14 +1303,14 @@ private struct RecordingSettingsTab: View {
             Toggle(isOn: $settings.echoCancellation) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Cancelamento de eco (Voice Processing)")
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Evita que a voz das caixas de som entre no seu microfone como “Eu”.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                     if settings.echoCancellation && settings.vpKnownBad {
                         Text("O processamento de voz falhou neste Mac na última tentativa; desative e ative novamente para testar de novo.")
-                            .font(.caption2)
+                            .anotaiTextStyle(.caption2)
                             .foregroundStyle(.orange)
                     }
                 }
@@ -1190,10 +1321,10 @@ private struct RecordingSettingsTab: View {
             Toggle(isOn: $settings.showConsentNotice) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Exibir lembrete personalizado ao gravar")
-                        .font(.system(size: 13, weight: .medium))
+                        .anotaiFont(size: 13, weight: .medium)
                         .foregroundStyle(CoastalTheme.text)
                     Text("O aviso técnico sobre captura, transcrição local/nuvem e envio para IA continua visível durante a gravação.")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
             }
@@ -1206,7 +1337,7 @@ private struct RecordingSettingsTab: View {
 
         VStack(alignment: .leading, spacing: 8) {
             Text("Permissões do macOS")
-                .font(.system(size: 13, weight: .semibold))
+                .anotaiFont(size: 13, weight: .semibold)
                 .foregroundStyle(CoastalTheme.text)
             HStack(spacing: 10) {
                 Button("Ajustes de Microfone") { Permissions.openMicSettings() }
@@ -1224,17 +1355,17 @@ private struct UpdatesSettingsTab: View {
 
     var body: some View {
         Text("Atualizações")
-            .font(.title3.weight(.bold))
+            .anotaiTextStyle(.title3, weight: .bold)
             .foregroundStyle(CoastalTheme.text)
 
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("AnotAI para macOS")
-                        .font(.system(size: 14, weight: .semibold))
+                        .anotaiFont(size: 14, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Versão instalada: v\(AppVersion.current)")
-                        .font(.caption)
+                        .anotaiTextStyle(.caption)
                         .foregroundStyle(CoastalTheme.secondaryText)
                 }
                 Spacer()
@@ -1254,12 +1385,12 @@ private struct UpdatesSettingsTab: View {
             if let info = updateChecker.availableUpdate {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("🎉 Nova versão disponível: \(info.latestVersion)")
-                        .font(.system(size: 13.5, weight: .bold))
+                        .anotaiFont(size: 13.5, weight: .bold)
                         .foregroundStyle(CoastalTheme.ok)
 
                     ScrollView {
                         Text(info.releaseNotes)
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.bodyText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
@@ -1271,7 +1402,7 @@ private struct UpdatesSettingsTab: View {
                     if updateChecker.downloading {
                         ProgressView(value: updateChecker.downloadProgress)
                         Text("Baixando \(info.zipName)… \(Int(updateChecker.downloadProgress * 100))%")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
 
@@ -1288,21 +1419,21 @@ private struct UpdatesSettingsTab: View {
 
                     if let fileURL = updateChecker.downloadedFileURL {
                         Text("✅ Baixado em \(fileURL.path). Extraia e substitua o AnotAI.app na pasta Aplicativos!")
-                            .font(.caption.weight(.semibold))
+                            .anotaiTextStyle(.caption, weight: .semibold)
                             .foregroundStyle(CoastalTheme.ok)
                     }
                 }
             } else if let okMsg = updateChecker.upToDateMessage {
                 Text("✅ \(okMsg)")
-                    .font(.system(size: 13, weight: .medium))
+                    .anotaiFont(size: 13, weight: .medium)
                     .foregroundStyle(CoastalTheme.ok)
             } else if let err = updateChecker.errorMessage {
                 Text("❌ \(err)")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.danger)
             } else {
                 Text("Clique no botão acima para verificar se há novas versões disponíveis no GitHub.")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.secondaryText)
             }
         }
@@ -1316,6 +1447,7 @@ private struct MCPSettingsTab: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var mcpManager: MCPServerManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.uiScale) private var uiScale
 
     @State private var selectedGuide: Int = 0
     @State private var showToken: Bool = false
@@ -1327,10 +1459,10 @@ private struct MCPSettingsTab: View {
 
         VStack(alignment: .leading, spacing: 4) {
             Text("Servidor MCP (Model Context Protocol)")
-                .font(.title3.weight(.bold))
+                .anotaiTextStyle(.title3, weight: .bold)
                 .foregroundStyle(CoastalTheme.text)
             Text("Conecte agentes de IA externos (Gemini Cloud, ChatGPT/Codex, Claude Desktop, Antigravity, Cursor) diretamente às reuniões, transcrições e gravações do AnotAI.")
-                .font(.caption)
+                .anotaiTextStyle(.caption)
                 .foregroundStyle(CoastalTheme.secondaryText)
         }
 
@@ -1343,20 +1475,20 @@ private struct MCPSettingsTab: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(mcpManager.isRunning ? "Servidor MCP Ativo" : "Servidor MCP Inativo")
-                        .font(.system(size: 14, weight: .bold))
+                        .anotaiFont(size: 14, weight: .bold)
                         .foregroundStyle(CoastalTheme.text)
 
                     if mcpManager.isRunning {
                         Text("Ouvindo em \(mcpManager.serverURL) • Conexões ativas: \(mcpManager.clientCount)")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     } else if let err = mcpManager.lastError {
                         Text("Erro: \(err)")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.danger)
                     } else {
                         Text("Ative o servidor abaixo para receber conexões locais ou via túnel.")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
                     }
                 }
@@ -1385,7 +1517,7 @@ private struct MCPSettingsTab: View {
                     }
                 }
             ))
-            .font(.system(size: 13, weight: .medium))
+            .anotaiFont(size: 13, weight: .medium)
             .foregroundStyle(CoastalTheme.text)
         }
         .anotaiCard()
@@ -1393,16 +1525,16 @@ private struct MCPSettingsTab: View {
         // 2. Opções de Rede e Segurança
         VStack(alignment: .leading, spacing: 14) {
             Text("Configurações de Rede & Segurança")
-                .font(.system(size: 13, weight: .bold))
+                .anotaiFont(size: 13, weight: .bold)
                 .foregroundStyle(CoastalTheme.text)
 
             HStack {
                 Text("Porta HTTP / SSE:")
-                    .font(.system(size: 13))
+                    .anotaiFont(size: 13)
                     .foregroundStyle(CoastalTheme.bodyText)
                 TextField(String(AppVersion.mcpPort), text: $portText)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 80)
+                    .frame(width: UIScale.dimension(80, scale: uiScale, min: 72, max: 130))
                     .onAppear {
                         portText = String(settings.mcpPort)
                     }
@@ -1415,7 +1547,7 @@ private struct MCPSettingsTab: View {
                         }
                     }
                 Text("(Padrão: \(AppVersion.mcpPort))")
-                    .font(.caption)
+                    .anotaiTextStyle(.caption)
                     .foregroundStyle(CoastalTheme.faintText)
             }
 
@@ -1426,7 +1558,7 @@ private struct MCPSettingsTab: View {
                     mcpManager.restart()
                 }
             ))
-            .font(.system(size: 12))
+            .anotaiFont(size: 12)
             .foregroundStyle(CoastalTheme.bodyText)
 
             Divider()
@@ -1441,18 +1573,18 @@ private struct MCPSettingsTab: View {
                     mcpManager.restart()
                 }
             ))
-            .font(.system(size: 13, weight: .medium))
+            .anotaiFont(size: 13, weight: .medium)
             .foregroundStyle(CoastalTheme.text)
 
             if settings.mcpRequireAuth || !settings.mcpAuthToken.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Token de Autenticação:")
-                        .font(.caption.weight(.semibold))
+                        .anotaiTextStyle(.caption, weight: .semibold)
                         .foregroundStyle(CoastalTheme.secondaryText)
 
                     ScrollView(.horizontal) {
                         Text(showToken ? settings.mcpAuthToken : String(repeating: "•", count: 24))
-                            .font(.system(size: 12, design: .monospaced))
+                            .anotaiFont(size: 12, design: .monospaced)
                             .foregroundStyle(CoastalTheme.text)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -1492,7 +1624,7 @@ private struct MCPSettingsTab: View {
         // 3. Guias de Conexão Rápida
         VStack(alignment: .leading, spacing: 14) {
             Text("Como Conectar seu Assistente de IA")
-                .font(.system(size: 13, weight: .bold))
+                .anotaiFont(size: 13, weight: .bold)
                 .foregroundStyle(CoastalTheme.text)
 
             Picker("Guia", selection: $selectedGuide) {
@@ -1506,18 +1638,18 @@ private struct MCPSettingsTab: View {
                 // Nuvem / Web (Gemini Cloud e ChatGPT)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Para conectar assistentes na nuvem (ChatGPT Web ou Gemini Cloud) ao AnotAI no seu Mac:")
-                        .font(.system(size: 12))
+                        .anotaiFont(size: 12)
                         .foregroundStyle(CoastalTheme.bodyText)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Passo 1: Crie um túnel seguro no Terminal (Cloudflare Tunnel gratuito):")
-                            .font(.system(size: 12, weight: .semibold))
+                            .anotaiFont(size: 12, weight: .semibold)
                             .foregroundStyle(CoastalTheme.text)
 
                         let command = "cloudflared tunnel --url \(localURL)"
                         HStack {
                             Text(command)
-                                .font(.system(size: 11, design: .monospaced))
+                                .anotaiFont(size: 11, design: .monospaced)
                                 .foregroundStyle(CoastalTheme.text)
                             Spacer()
                             Button("Copiar") {
@@ -1531,16 +1663,16 @@ private struct MCPSettingsTab: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Passo 2: No ChatGPT (Custom GPT / Actions) ou Gemini Cloud:")
-                            .font(.system(size: 12, weight: .semibold))
+                            .anotaiFont(size: 12, weight: .semibold)
                             .foregroundStyle(CoastalTheme.text)
 
                         Text("• Para **ChatGPT Actions / Custom GPTs**: Cole a URL do OpenAPI abaixo substituindo pelo domínio do seu túnel:")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
 
                         HStack {
                             Text("https://<seu-tunnel>.trycloudflare.com/openapi.json")
-                                .font(.system(size: 11, design: .monospaced))
+                                .anotaiFont(size: 11, design: .monospaced)
                                 .foregroundStyle(CoastalTheme.text)
                             Spacer()
                             Button("Copiar Endpoint") {
@@ -1552,12 +1684,12 @@ private struct MCPSettingsTab: View {
                         .background(CoastalTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 6))
 
                         Text("• Para **Clientes MCP SSE (Gemini Cloud / MCP Connector)**: Use a URL de SSE:")
-                            .font(.caption)
+                            .anotaiTextStyle(.caption)
                             .foregroundStyle(CoastalTheme.secondaryText)
 
                         HStack {
                             Text("https://<seu-tunnel>.trycloudflare.com/sse")
-                                .font(.system(size: 11, design: .monospaced))
+                                .anotaiFont(size: 11, design: .monospaced)
                                 .foregroundStyle(CoastalTheme.text)
                             Spacer()
                             Button("Copiar SSE") {
@@ -1573,7 +1705,7 @@ private struct MCPSettingsTab: View {
                 // Local / stdio (Claude Desktop, Antigravity, Cursor, Gemini CLI)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Adicione este JSON ao arquivo de configuração MCP do seu cliente, como Claude Desktop, Codex, Antigravity ou Cursor (por exemplo, `claude_desktop_config.json` ou `mcp.json`).")
-                        .font(.system(size: 12))
+                        .anotaiFont(size: 12)
                         .foregroundStyle(CoastalTheme.bodyText)
 
                     let appPath = Bundle.main.executablePath ?? "/Applications/AnotAI.app/Contents/MacOS/AnotAI"
@@ -1591,7 +1723,7 @@ private struct MCPSettingsTab: View {
                     VStack(alignment: .trailing, spacing: 6) {
                         ScrollView(.horizontal) {
                             Text(stdioJSON)
-                                .font(.system(size: 11, design: .monospaced))
+                                .anotaiFont(size: 11, design: .monospaced)
                                 .foregroundStyle(CoastalTheme.text)
                                 .fixedSize()
                                 .padding(10)
@@ -1600,7 +1732,7 @@ private struct MCPSettingsTab: View {
 
                         HStack {
                             Text("Ou conecte via SSE local: `\(localURL)/sse`")
-                                .font(.caption2)
+                                .anotaiTextStyle(.caption2)
                                 .foregroundStyle(CoastalTheme.faintText)
                             Spacer()
                             Button("Copiar Configuração JSON") {
@@ -1614,7 +1746,7 @@ private struct MCPSettingsTab: View {
                 // Ferramentas Disponíveis
                 VStack(alignment: .leading, spacing: 8) {
                     Text("15 Ferramentas Prontas para Uso:")
-                        .font(.system(size: 12, weight: .bold))
+                        .anotaiFont(size: 12, weight: .bold)
                         .foregroundStyle(CoastalTheme.text)
 
                     let toolList: [(String, String)] = [
@@ -1639,11 +1771,11 @@ private struct MCPSettingsTab: View {
                         ForEach(toolList, id: \.0) { tool in
                             HStack(alignment: .top, spacing: 6) {
                                 Text("`\(tool.0)`")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .anotaiFont(size: 11, weight: .semibold, design: .monospaced)
                                     .foregroundStyle(CoastalTheme.accent)
-                                    .frame(width: 150, alignment: .leading)
+                                    .frame(width: UIScale.dimension(150, scale: uiScale, min: 135, max: 245), alignment: .leading)
                                 Text(tool.1)
-                                    .font(.caption)
+                                    .anotaiTextStyle(.caption)
                                     .foregroundStyle(CoastalTheme.bodyText)
                             }
                         }
@@ -1653,7 +1785,7 @@ private struct MCPSettingsTab: View {
 
             if let toast = copiedToast {
                 Text("✅ \(toast)")
-                    .font(.caption.weight(.semibold))
+                    .anotaiTextStyle(.caption, weight: .semibold)
                     .foregroundStyle(CoastalTheme.ok)
             }
         }
