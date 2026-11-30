@@ -365,6 +365,12 @@ struct SidebarView: View {
         let items = filtered.filter { $0.categoryID == category?.id }
         let categoryKey = category?.id.uuidString ?? "uncategorized"
         let isCollapsed = CollapsedCategoryPreferences.decode(collapsedCategoryIDsRaw).contains(categoryKey)
+        let hasActiveRecording = SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: category?.id,
+            recordingMeetingID: recorder.recordingMeetingID,
+            isRecording: recorder.isRecording,
+            meetings: store.meetings
+        )
         if category == nil || !items.isEmpty || searchText.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -383,6 +389,12 @@ struct SidebarView: View {
                                 .anotaiFont(size: 11, weight: .semibold)
                                 .textCase(.uppercase)
                                 .lineLimit(1)
+                            if hasActiveRecording {
+                                Circle()
+                                    .fill(CoastalTheme.danger)
+                                    .frame(width: 7, height: 7)
+                                    .accessibilityLabel("Gravando nesta categoria")
+                            }
                         }
                         .foregroundStyle(CoastalTheme.faintText)
                     }
@@ -473,6 +485,21 @@ struct SidebarView: View {
         }
     }
 
+}
+
+enum SidebarRecordingIndicator {
+    static func isCategoryRecording(
+        categoryID: UUID?,
+        recordingMeetingID: UUID?,
+        isRecording: Bool,
+        meetings: [Meeting]
+    ) -> Bool {
+        guard isRecording, let recordingMeetingID,
+              let meeting = meetings.first(where: { $0.id == recordingMeetingID }) else {
+            return false
+        }
+        return meeting.categoryID == categoryID
+    }
 }
 
 private struct SidebarRow: View {

@@ -313,6 +313,46 @@ import AVFoundation
         #expect(afterDelete.meeting(meeting.id)?.categoryID == nil)
     }
 
+    @Test func categoryRecordingIndicatorFollowsActiveRecordingMeeting() {
+        let catWork = UUID()
+        let catTests = UUID()
+        let uncategorizedMeeting = Meeting(title: "Sem pasta", folderName: "f1", categoryID: nil)
+        let workMeeting = Meeting(title: "Trabalho", folderName: "f2", categoryID: catWork)
+
+        #expect(SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: nil,
+            recordingMeetingID: uncategorizedMeeting.id,
+            isRecording: true,
+            meetings: [uncategorizedMeeting, workMeeting]
+        ))
+        #expect(!SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: catWork,
+            recordingMeetingID: uncategorizedMeeting.id,
+            isRecording: true,
+            meetings: [uncategorizedMeeting, workMeeting]
+        ))
+
+        #expect(SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: catWork,
+            recordingMeetingID: workMeeting.id,
+            isRecording: true,
+            meetings: [uncategorizedMeeting, workMeeting]
+        ))
+        #expect(!SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: catTests,
+            recordingMeetingID: workMeeting.id,
+            isRecording: true,
+            meetings: [uncategorizedMeeting, workMeeting]
+        ))
+
+        #expect(!SidebarRecordingIndicator.isCategoryRecording(
+            categoryID: catWork,
+            recordingMeetingID: workMeeting.id,
+            isRecording: false,
+            meetings: [uncategorizedMeeting, workMeeting]
+        ))
+    }
+
     @Test func onlyMicrophonePermissionTriggersTheRecordingSetup() {
         let recordingReady = SetupStatus(micGranted: true, micUndetermined: false, screenGranted: false, aiReady: false)
         let microphoneMissing = SetupStatus(micGranted: false, micUndetermined: true, screenGranted: true, aiReady: true)
