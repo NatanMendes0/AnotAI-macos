@@ -107,7 +107,7 @@ struct AskView: View {
                     }
 
                     ForEach(messages) { message in
-                        ChatBubble(message: message)
+                        ChatBubble(role: message.role, text: message.text)
                     }
 
                     if chat.thinking {
@@ -230,14 +230,15 @@ struct AskView: View {
     }
 }
 
-private struct ChatBubble: View {
-    let message: ChatMessage
+struct ChatBubble: View {
+    let role: String
+    let text: String
 
     var body: some View {
-        if message.role == "user" {
+        if role == "user" {
             HStack {
                 Spacer(minLength: 24)
-                Text(message.text)
+                Text(text)
                     .anotaiFont(size: 13)
                     .foregroundStyle(CoastalTheme.text)
                     .padding(.horizontal, 11)
@@ -246,7 +247,7 @@ private struct ChatBubble: View {
                     .textSelection(.enabled)
             }
         } else {
-            MarkdownView(markdown: message.text)
+            MarkdownView(markdown: text)
         }
     }
 }

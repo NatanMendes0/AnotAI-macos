@@ -9,6 +9,7 @@ struct SidebarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.uiScale) private var uiScale
     @Binding var selectedMeetingID: UUID?
+    @Binding var showingAssistant: Bool
     @Binding var searchText: String
     let onOpenSetup: () -> Void
 
@@ -23,6 +24,7 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             Button {
+                showingAssistant = false
                 selectedMeetingID = nil
                 searchText = ""
             } label: {
@@ -85,11 +87,6 @@ struct SidebarView: View {
                             startMeeting(captureSystemAudio: false)
                         }
                         .disabled(!canCreateMeeting)
-                        Button("Nova nota sem áudio") {
-                            let m = store.createMeeting()
-                            selectedMeetingID = m.id
-                        }
-                        .disabled(!canCreateMeeting)
                         Divider()
                         Button("Verificar permissões…", action: onOpenSetup)
                     } label: {
@@ -141,6 +138,43 @@ struct SidebarView: View {
             .padding(.vertical, 6)
             .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+
+            Button {
+                showingAssistant = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .anotaiFont(size: 12.5, weight: .semibold)
+                        .foregroundStyle(showingAssistant ? CoastalTheme.accent : CoastalTheme.secondaryText)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Assistente IA")
+                            .anotaiFont(size: 12.5, weight: showingAssistant ? .semibold : .medium)
+                            .foregroundStyle(showingAssistant ? CoastalTheme.accent : CoastalTheme.text)
+                        Text("Consultar reuniões via MCP")
+                            .anotaiFont(size: 10.5)
+                            .foregroundStyle(CoastalTheme.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    showingAssistant ? CoastalTheme.selectionBg : CoastalTheme.surface,
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(showingAssistant ? CoastalTheme.infoBorder : CoastalTheme.separator, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.anotaiPlain)
+            .accessibilityAddTraits(showingAssistant ? .isSelected : [])
+            .help("Abrir chat geral conectado às ferramentas MCP")
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
@@ -319,6 +353,7 @@ struct SidebarView: View {
     }
 
     private func startMeeting(captureSystemAudio: Bool? = nil, categoryID: UUID? = nil) {
+        showingAssistant = false
         Task {
             await recorder.startNewMeeting(captureSystemAudio: captureSystemAudio, categoryID: categoryID)
             if let id = recorder.recordingMeetingID { selectedMeetingID = id }
@@ -403,9 +438,10 @@ struct SidebarView: View {
     private func meetingRow(_ meeting: Meeting) -> some View {
         SidebarRow(
             meeting: meeting,
-            isSelected: selectedMeetingID == meeting.id,
+            isSelected: !showingAssistant && selectedMeetingID == meeting.id,
             isRecording: recorder.recordingMeetingID == meeting.id && !recorder.isPaused
         ) {
+            showingAssistant = false
             selectedMeetingID = meeting.id
         }
         .contextMenu {

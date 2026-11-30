@@ -12,6 +12,8 @@ struct ContentView: View {
     @Binding var selectedMeetingID: UUID?
 
     @State private var searchText = ""
+    @State private var showingAssistant = false
+    @State private var assistantState = GeneralAssistantState()
     @State private var showSetup = false
     @State private var showInspector = true
     @State private var inspectorWidth: CGFloat?
@@ -23,6 +25,7 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 12) {
                 SidebarView(
                     selectedMeetingID: $selectedMeetingID,
+                    showingAssistant: $showingAssistant,
                     searchText: $searchText,
                     onOpenSetup: { showSetup = true }
                 )
@@ -86,7 +89,11 @@ struct ContentView: View {
                     }
 
                     ZStack {
-                        if let id = activeMeetingID {
+                        if showingAssistant {
+                            AssistantChatView(state: $assistantState)
+                                .anotaiPanel()
+                                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                        } else if let id = activeMeetingID {
                             MeetingDetailView(meetingID: id, showInspector: $showInspector, inspectorWidth: $inspectorWidth)
                                 .id(id)
                                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -99,6 +106,7 @@ struct ContentView: View {
                         }
                     }
                     .animation(reduceMotion ? nil : WorkspaceMotion.content, value: activeMeetingID)
+                    .animation(reduceMotion ? nil : WorkspaceMotion.content, value: showingAssistant)
                     .id(store.baseDir)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -137,6 +145,11 @@ struct ContentView: View {
                 .environmentObject(settings)
                 .preferredColorScheme(settings.themeMode.colorScheme)
                 .environment(\.uiScale, settings.effectiveUIScale)
+        }
+        .onChange(of: recorder.recordingMeetingID) { _, newID in
+            if newID != nil {
+                showingAssistant = false
+            }
         }
         .onAppear {
             if SetupStatus.current(settings: settings).needsRecordingSetup {

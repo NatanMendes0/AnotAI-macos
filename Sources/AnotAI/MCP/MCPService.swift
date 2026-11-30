@@ -153,6 +153,49 @@ final class MCPService {
         }
     }
 
+    /// Executes an MCP tool directly in-process using the exact same validation,
+    /// library locking, and execution path as external MCP clients.
+    func invokeTool(name: String, arguments: [String: Any]) async -> (text: String, isError: Bool) {
+        let wrappedArgs = arguments.mapValues { Self.wrapJSONValue($0) }
+        let request = JSONRPCRequest(
+            id: .int(1),
+            method: "tools/call",
+            params: AnyCodable([
+                "name": AnyCodable(name),
+                "arguments": AnyCodable(wrappedArgs),
+            ])
+        )
+        guard let response = await handle(request: request) else {
+            return ("Sem resposta do serviço MCP.", true)
+        }
+        if let err = response.error {
+            return (err.message, true)
+        }
+        guard let result = response.result?.dictionaryValue,
+              let content = result["content"]?.arrayValue,
+              let first = content.first?.dictionaryValue,
+              let text = first["text"]?.stringValue else {
+            return ("Resposta inválida ao executar a ferramenta '\(name)'.", true)
+        }
+        let isError = result["isError"]?.boolValue ?? false
+        return (text, isError)
+    }
+
+    private static func wrapJSONValue(_ value: Any) -> AnyCodable {
+        switch value {
+        case let v as AnyCodable:
+            return v
+        case let dict as [String: Any]:
+            return AnyCodable(dict.mapValues { wrapJSONValue($0) })
+        case let array as [Any]:
+            return AnyCodable(array.map { wrapJSONValue($0) })
+        case is NSNull:
+            return AnyCodable(nil)
+        default:
+            return AnyCodable(value)
+        }
+    }
+
     // MARK: - Tool Definitions
 
     func allTools() -> [MCPTool] {

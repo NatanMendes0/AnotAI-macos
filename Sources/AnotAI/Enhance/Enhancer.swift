@@ -370,7 +370,37 @@ final class Enhancer {
 
     // MARK: - Provider Routing & Multi-Key Rotation
 
-    private func charBudgetForCurrentConfig() -> Int {
+    var activeCandidateProviders: [AIProvider] {
+        if provider != .auto {
+            return [provider]
+        }
+        var candidates: [AIProvider] = []
+        if !groqKeys.isEmpty { candidates.append(.groq) }
+        if !geminiKeys.isEmpty { candidates.append(.gemini) }
+        if !anthropicKeys.isEmpty { candidates.append(.anthropic) }
+        if !openAIKeys.isEmpty { candidates.append(.openai) }
+        if !ollamaModel.isEmpty { candidates.append(.ollama) }
+        return candidates
+    }
+
+    func providerConfig(for target: AIProvider) -> (keys: [String], model: String, baseURL: String) {
+        switch target {
+        case .groq:
+            return (groqKeys, groqModel, "https://api.groq.com/openai/v1")
+        case .gemini:
+            return (geminiKeys, geminiModel, "https://generativelanguage.googleapis.com")
+        case .openai:
+            return (openAIKeys, openAIModel, openAIBaseURL)
+        case .anthropic:
+            return (anthropicKeys, anthropicModel, "https://api.anthropic.com")
+        case .ollama:
+            return ([], ollamaModel, ollamaURL)
+        case .auto:
+            return ([], "", "")
+        }
+    }
+
+    func charBudgetForCurrentConfig() -> Int {
         let active: AIProvider
         if provider == .auto {
             if !groqKeys.isEmpty { active = .groq }
@@ -389,17 +419,7 @@ final class Enhancer {
     }
 
     private func completeChat(system: String, messages: [(role: String, content: String)], maxTokens: Int) async throws -> String {
-        if provider != .auto {
-            return try await dispatch(provider: provider, system: system, messages: messages, maxTokens: maxTokens)
-        }
-
-        var candidates: [AIProvider] = []
-        if !groqKeys.isEmpty { candidates.append(.groq) }
-        if !geminiKeys.isEmpty { candidates.append(.gemini) }
-        if !anthropicKeys.isEmpty { candidates.append(.anthropic) }
-        if !openAIKeys.isEmpty { candidates.append(.openai) }
-        if !ollamaModel.isEmpty { candidates.append(.ollama) }
-
+        let candidates = activeCandidateProviders
         guard !candidates.isEmpty else { throw EnhanceError.notConfigured }
 
         var lastError: Error = EnhanceError.notConfigured
@@ -416,7 +436,7 @@ final class Enhancer {
     private func dispatch(provider: AIProvider, system: String, messages: [(role: String, content: String)], maxTokens: Int) async throws -> String {
         switch provider {
         case .groq:
-            return try await callWithRotation(pool: "llm_groq", keys: groqKeys) { key in
+            return try await executeWithRotation(pool: "llm_groq", keys: groqKeys) { key in
                 try await Self.callOpenAIStyle(
                     url: "https://api.groq.com/openai/v1/chat/completions",
                     key: key,
@@ -427,7 +447,7 @@ final class Enhancer {
                 )
             }
         case .gemini:
-            return try await callWithRotation(pool: "llm_gemini", keys: geminiKeys) { key in
+            return try await executeWithRotation(pool: "llm_gemini", keys: geminiKeys) { key in
                 try await Self.callGemini(
                     key: key,
                     model: self.geminiModel,
@@ -437,7 +457,7 @@ final class Enhancer {
                 )
             }
         case .openai:
-            return try await callWithRotation(pool: "llm_openai", keys: openAIKeys) { key in
+            return try await executeWithRotation(pool: "llm_openai", keys: openAIKeys) { key in
                 let endpoint = self.openAIBaseURL.hasSuffix("/chat/completions")
                     ? self.openAIBaseURL
                     : "\(self.openAIBaseURL)/chat/completions"
@@ -451,7 +471,7 @@ final class Enhancer {
                 )
             }
         case .anthropic:
-            return try await callWithRotation(pool: "llm_anthropic", keys: anthropicKeys) { key in
+            return try await executeWithRotation(pool: "llm_anthropic", keys: anthropicKeys) { key in
                 try await Self.callAnthropic(
                     key: key,
                     model: self.anthropicModel,
@@ -472,7 +492,7 @@ final class Enhancer {
         }
     }
 
-    private func callWithRotation(pool: String, keys: [String], block: (String) async throws -> String) async throws -> String {
+    func executeWithRotation<T>(pool: String, keys: [String], block: (String) async throws -> T) async throws -> T {
         let ordered = KeyRotator.shared.orderedKeys(pool: pool, keys: keys)
         guard !ordered.isEmpty else { throw EnhanceError.notConfigured }
 
@@ -499,7 +519,7 @@ final class Enhancer {
 
     // MARK: - HTTP Clients
 
-    private static func errorMessage(from data: Data) -> String {
+    static func errorMessage(from data: Data) -> String {
         if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let err = obj["error"] as? [String: Any], let msg = err["message"] as? String { return msg }
             if let msg = obj["error"] as? String { return msg }
