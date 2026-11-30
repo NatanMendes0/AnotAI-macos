@@ -47,9 +47,11 @@ struct UpdateInstallerTests {
     }
 
     @Test func resolveTargetHandlesStandardTranslocatedReadOnlyAndCLI() {
-        let home = URL(fileURLWithPath: "/Users/natan", isDirectory: true)
-        let userApp = home.appendingPathComponent("Applications/AnotAI.app")
-        let systemApp = URL(fileURLWithPath: "/Applications/AnotAI.app")
+        let home = URL(fileURLWithPath: "/tmp/anotai-test-home", isDirectory: true)
+        let userApp = home
+            .appendingPathComponent("Applications", isDirectory: true)
+            .appendingPathComponent("AnotAI.app", isDirectory: false)
+        let systemApp = URL(fileURLWithPath: "/Applications/AnotAI.app", isDirectory: false)
 
         #expect(
             UpdateInstaller.resolveTarget(
@@ -75,7 +77,10 @@ struct UpdateInstallerTests {
             ) == .replaceBundle(url: systemApp, requiresAdmin: true)
         )
 
-        let translocated = URL(fileURLWithPath: "/private/var/folders/xx/yy/T/AppTranslocation/1234/d/AnotAI.app")
+        let translocated = URL(
+            fileURLWithPath: "/private/var/folders/xx/yy/T/AppTranslocation/1234/d/AnotAI.app",
+            isDirectory: false
+        )
         #expect(
             UpdateInstaller.resolveTarget(
                 bundleURL: translocated,
@@ -84,7 +89,7 @@ struct UpdateInstallerTests {
             ) == .replaceBundle(url: userApp, requiresAdmin: false)
         )
 
-        let dmgApp = URL(fileURLWithPath: "/Volumes/AnotAI/AnotAI.app")
+        let dmgApp = URL(fileURLWithPath: "/Volumes/AnotAI/AnotAI.app", isDirectory: false)
         #expect(
             UpdateInstaller.resolveTarget(
                 bundleURL: dmgApp,
@@ -93,7 +98,7 @@ struct UpdateInstallerTests {
             ) == .replaceBundle(url: userApp, requiresAdmin: false)
         )
 
-        let cliBinary = URL(fileURLWithPath: "/tmp/.build/debug/AnotAI")
+        let cliBinary = URL(fileURLWithPath: "/tmp/.build/debug/AnotAI", isDirectory: false)
         if case .unsupported = UpdateInstaller.resolveTarget(
             bundleURL: cliBinary,
             isWritableDirectory: { _ in true },

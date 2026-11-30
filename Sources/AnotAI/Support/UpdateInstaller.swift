@@ -44,12 +44,13 @@ enum UpdateInstaller {
         if path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") {
             let userAppsTarget = homeDirectory
                 .appendingPathComponent("Applications", isDirectory: true)
-                .appendingPathComponent("AnotAI.app", isDirectory: true)
+                .appendingPathComponent("AnotAI.app", isDirectory: false)
             return .replaceBundle(url: userAppsTarget, requiresAdmin: false)
         }
 
-        let parent = bundleURL.deletingLastPathComponent()
-        return .replaceBundle(url: bundleURL, requiresAdmin: !isWritableDirectory(parent))
+        let normalizedBundleURL = URL(fileURLWithPath: bundleURL.path, isDirectory: false)
+        let parent = normalizedBundleURL.deletingLastPathComponent()
+        return .replaceBundle(url: normalizedBundleURL, requiresAdmin: !isWritableDirectory(parent))
     }
 
     static func extractZip(_ zipURL: URL, to destinationDir: URL) throws {
