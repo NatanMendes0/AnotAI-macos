@@ -1,20 +1,20 @@
 # 🎙️ AnotAI para macOS
 
+**Bloco de notas de reuniões de código aberto para macOS.** Grave seu microfone e o áudio do sistema sem precisar adicionar um bot à chamada, faça anotações rápidas, transcreva localmente ou na nuvem, gere resumos estruturados por IA e conecte seus assistentes via MCP.
+
 > [!TIP]
-> **Configuração sugerida:** use o Whisper local para manter a transcrição no Mac ou configure uma chave de API para transcrever com Groq, OpenAI ou OpenRouter. Para aprimorar notas e conversar com uma reunião, o AnotAI também integra Google Gemini, OpenAI e compatíveis, Anthropic Claude e Ollama local. É possível configurar mais de uma chave nos provedores compatíveis; o app alterna entre elas quando necessário.
+> **Configuração sugerida:** use o **Whisper local** para manter a transcrição no Mac ou configure uma chave de API gratuita do **Groq** para transcrever e resumir com altíssima velocidade (`whisper-large-v3-turbo`). Para aprimorar notas e conversar com uma reunião, o AnotAI também integra **Google Gemini**, **OpenAI e compatíveis** (incluindo OpenRouter/proxies locais), **Anthropic Claude** e **Ollama local**. É possível salvar múltiplas chaves no Keychain para rotação automática entre elas.
 
-**Um bloco de notas de reuniões de código aberto.** Grave com o microfone e o áudio do sistema, escreva notas rápidas durante a conversa e mantenha os arquivos sob seu controle.
+O AnotAI continua o desenvolvimento do [Muesli 1.5.1 para macOS](https://github.com/NatanMendes0/muesli-macos/commit/1334c1251373d3e86d86861f1d0eaf3c290f5f2f) com identidade própria (`com.natanmendes.anotai`), podendo rodar lado a lado com o Muesli e importar seu histórico existente.
 
-O AnotAI não precisa de um bot para entrar na chamada. A transcrição pode ser processada localmente com Whisper ou enviada, em trechos de áudio, a um provedor de STT na nuvem. Depois, você pode aprimorar as notas com um provedor de IA local ou remoto.
-
-O AnotAI continua o desenvolvimento do [Muesli 1.5.1 para macOS](https://github.com/NatanMendes0/muesli-macos/commit/1334c1251373d3e86d86861f1d0eaf3c290f5f2f). Ambos os apps podem ser instalados lado a lado.
+---
 
 ## Como funciona
 
 ```mermaid
 flowchart LR
     A[🎙 Microfone\n“Eu”] -->|AVAudioEngine + cancelamento de eco| C[Divisão em trechos\n~20 s, com detecção de silêncio]
-    B[🔊 Áudio do sistema\n“Outras pessoas” — Zoom, Meet etc.] -->|Captura de áudio do ScreenCaptureKit| C
+    B[🔊 Áudio do sistema\n“Outros” — Zoom, Meet etc.] -->|Captura de áudio do ScreenCaptureKit| C
     C -->|Trechos WAV mono, 16 kHz| D[Whisper local ou\nAPI de transcrição na nuvem]
     D --> E[Transcrição\ncom identificação das fontes]
     F[✍️ Notas rápidas] --> G[✨ Aprimorar]
@@ -23,254 +23,250 @@ flowchart LR
     E --> I[💬 Perguntar\nà reunião]
 ```
 
-- **Sem bot na chamada.** O áudio do sistema é capturado pelo macOS via ScreenCaptureKit. Assim, o AnotAI pode funcionar com Zoom, Meet, Teams, Slack e outras chamadas que reproduzam áudio no Mac.
-- **Separação das fontes de áudio.** O microfone e o áudio do sistema são capturados em fluxos separados e identificados na transcrição.
-- **Privacidade visível durante a gravação.** O aviso informa se a captura está configurada para microfone e áudio do sistema ou somente microfone, se a transcrição é local ou usa um serviço na nuvem, se há fallback local e se o Resumo por IA automático enviará texto para uma IA. O AnotAI captura áudio, **não grava nem salva vídeo da tela**.
-- **Categorias de reuniões.** Crie quantas categorias quiser, mova reuniões entre elas, recolha ou expanda cada categoria e inicie gravações em uma categoria pelo menu **⋯** ao lado de **+ Nova reunião**.
-- **Arquivos acessíveis.** Cada reunião é armazenada em uma pasta com `meeting.json`, `notes.md`, `transcript.md`, `enhanced.md` e, quando gravados, `mic.wav` e `system.wav`. Seus dados não ficam presos a um formato proprietário.
+- **Sem bot na chamada:** captura o áudio do Mac via **ScreenCaptureKit** (descartando quadros de vídeo — zero gravação de tela), funcionando com Zoom, Google Meet, Microsoft Teams, Slack, vídeos e qualquer app de áudio.
+- **Separação de falantes (`Eu` vs. `Outros`):** o microfone e o áudio do sistema entram em fluxos independentes e aparecem separados por participante na transcrição.
+- **Arquivos sob seu controle:** cada reunião gera uma pasta aberta com `meeting.json`, `notes.md`, `transcript.md`, `enhanced.md` e os áudios `mic.wav` / `system.wav`.
 
-## Organização e transcrição
+---
 
-- **Organização flexível:** categorias podem ser criadas, renomeadas e excluídas. Excluir uma categoria não apaga as reuniões; elas passam para **Sem categoria**.
-- **Barra lateral mais compacta:** cada categoria pode ser recolhida ou expandida individualmente. O estado fica salvo entre execuções do app; durante uma busca, as categorias com resultados se expandem para mostrar as reuniões encontradas.
-- **Gravação rápida por categoria:** abra **⋯** ao lado de **+ Nova reunião** e escolha a categoria na seção **Gravar em categoria** para iniciar a gravação usando as opções de captura configuradas. Você também pode abrir o menu **⋯** da categoria e escolher **gravar aqui**.
-- **Tela inicial:** clique no nome **AnotAI**, no topo da barra lateral, para conferir a captura, a transcrição e a pasta de destino. O botão **+ Nova reunião** centraliza a criação de reuniões.
-- **Controle flutuante:** ao gravar, um pin arrastável aparece sobre as outras janelas, com ícones para pausar ou retomar, parar e abrir as anotações rápidas. O bloco pop-up compartilha as notas da reunião e salva automaticamente, inclusive ao fechar ou parar. Você pode ativar ou desativar o pin em **Configurações → Gravação**.
-- **Visualizadores de áudio:** microfone e computador têm ondas de barras verticais em azul, alimentadas pelo áudio de cada fonte. Os visualizadores aparecem na barra da reunião e em versão compacta no pin; na pausa e no silêncio, as barras ficam baixas.
-- **Categoria por reunião:** escolha ou altere a categoria nos detalhes da reunião ou pelo menu de contexto na barra lateral.
-- **Aviso técnico de privacidade:** durante a gravação, o AnotAI informa o destino do áudio e do texto conforme as configurações ativas. Desativar o lembrete personalizado não oculta esse aviso.
-- **Transcrição local ou na nuvem:** escolha Whisper local ou os serviços de STT compatíveis. Com a transcrição na nuvem, trechos de áudio são enviados ao provedor selecionado; o Whisper local pode servir como fallback, se estiver instalado e configurado.
+## Tour pelo aplicativo (prints e funcionalidades)
 
-## Releases para macOS
+### 1. Janela principal, Resumo por IA e Transcrição (`Eu` / `Outros`)
 
-Cada push na branch `main` roda os testes, compila o AnotAI e publica um arquivo `anotAI-vX.X.X.zip`. A primeira release usa a versão do projeto. As seguintes incrementam a versão de correção automaticamente, ou usam uma versão mais alta definida no código e no `Info.plist`.
+![Janela principal com Resumo por IA e Transcrição](docs/screenshots/02-resumo-e-transcricao.jpg)
 
-A descrição usa a seção correspondente do `CHANGELOG.md` quando ela existe. Para as outras versões, o workflow lista os commits desde a release anterior.
+A interface principal adota o layout **bento** com três colunas redimensionáveis:
+- **Barra lateral esquerda:** botão **+ Nova reunião** (com menu rápido **⋯** para gravar direto em uma categoria), campo de busca global e lista de **Categorias** recolhíveis/expansíveis.
+- **Painel central:** cabeçalho editável da reunião, seletor de **Categoria** e **Template do Resumo**, alternância entre **Notas**, **Resumo por IA** e **Prompt para Resumo por IA**, além do menu **Exportar** e do botão **Reaprimorar**.
+- **Painel direito:** exibe a **Transcrição** agrupada por falante (`Eu` para microfone e `Outros` para áudio do sistema) com marcação de tempo e botão para **Retranscrever** localmente.
 
-## Início rápido
+---
+
+### 2. Chat contextual — Perguntar à IA
+
+![Chat Perguntar à IA](docs/screenshots/03-perguntar-ia.jpg)
+
+Na aba **Perguntar à IA** do painel direito, você conversa diretamente com o contexto completo da reunião (notas + transcrição), usando atalhos como **Plano de ação** e **E-mail de follow-up** ou perguntas livres — mantendo o histórico salvo e preservando rascunhos ao alternar entre abas.
+
+---
+
+### 3. Tema claro, tema escuro e barra lateral organizada
+
+![Tema claro e barra lateral expandida](docs/screenshots/12-tema-claro.jpg)
+
+O AnotAI suporta **Tema Claro (padrão)**, **Tema Escuro** e **Automático (seguindo o macOS)** com alternância instantânea pelo botão no rodapé da barra lateral ou em **Configurações → Geral**. A barra lateral mostra duração, horário e o indicador quando o **Resumo por IA** já foi gerado.
+
+---
+
+### 4. Tela inicial (“Antes de gravar”) e transparência de privacidade
+
+![Tela inicial antes de gravar](docs/screenshots/04-tela-inicial.jpg)
+
+Ao clicar em **AnotAI** no topo da barra lateral, a tela inicial resume exatamente o que está ativo antes de iniciar uma chamada:
+- **Captura:** se o app gravará microfone + áudio do sistema ou somente microfone.
+- **Transcrição:** motor ativo (Whisper local ou nuvem) e se há reserva local habilitada.
+- **Pasta:** destino em disco onde os arquivos serão salvos (padrão `iCloud Drive/AnotAI/meetings`).
+
+---
+
+### 5. Checklist inicial de permissões
+
+![Checklist inicial de permissões do AnotAI](docs/screenshots/01-setup-permissoes.jpg)
+
+Na configuração inicial (ou pelo menu de ajuda), o AnotAI orienta a liberação das permissões do macOS de forma direta:
+- **Microfone:** registra a sua voz como `Eu`.
+- **Áudio do sistema:** utiliza *Gravação de Tela e Áudio do Sistema* apenas para capturar áudio (`Outros`), sem gerar arquivo de vídeo.
+- **IA opcional:** funciona mesmo sem chaves remotas configuradas.
+
+---
+
+### 6. Configurações — Geral, Pasta da Biblioteca e Zoom Global (`⌘+`, `⌘-`, `⌘0`)
+
+![Configurações Gerais e Zoom](docs/screenshots/05-configuracoes-geral.jpg)
+
+Em **Configurações → Geral**, você ajusta:
+- **Tema da interface** (Claro, Escuro ou Automático) e **aprimoramento automático** ao finalizar uma gravação.
+- **Pasta de gravações**, com migração segura do histórico (preservando conflitos em *Backups de migração*) e atalho para abrir no Finder.
+- **Tamanho do texto e zoom (85% a 200%):** redimensiona textos e controles em todo o aplicativo, inclusive janelas e painel flutuante, via botões ou atalhos `⌘+`, `⌘-` e `⌘0`.
+
+---
+
+### 7. Transcrição (Whisper Local & STT na Nuvem com fallback)
+
+![Configurações de Transcrição](docs/screenshots/07-transcricao.jpg)
+
+Em **Configurações → Transcrição**, você escolhe entre **Whisper Local** (offline com `whisper-cli`) ou APIs de transcrição na nuvem (**Groq Whisper**, **OpenAI** ou **OpenRouter**):
+- Suporta múltiplas chaves no Keychain e opção de **envio em tempo real (~12 s)** ou lotes maiores para economizar requisições.
+- Permite marcar **Usar Whisper local como reserva automática (fallback)** caso a internet ou API fique indisponível.
+- Gerencia e baixa modelos **ggml** direto pela interface (`tiny.en`, `base.en`, `small.en` e `large-v3-turbo`).
+
+---
+
+### 8. Modelos de IA (Múltiplos provedores + rotação de chaves)
+
+![Configurações de Modelos de IA](docs/screenshots/08-modelos-ia.jpg)
+
+Em **Configurações → Modelos de IA**, configure seus provedores para **✨ Aprimorar**, **Perguntar à IA** e títulos automáticos:
+- **Automático** (tenta na ordem: Groq → Gemini → Anthropic → OpenAI → Ollama) ou provedor fixo.
+- Suporte nativo a **Groq**, **Google Gemini**, **OpenAI e compatíveis** (custom Base URL, OpenRouter, proxies locais), **Anthropic Claude** e **Ollama 100% offline**.
+- Todas as chaves ficam protegidas no **Keychain do macOS**, com suporte a múltiplas chaves e rotação automática em caso de *rate limit*.
+
+---
+
+### 9. Modelos de Notas (Templates embutidos e personalizados)
+
+![Configurações de Modelos de Notas](docs/screenshots/09-modelos-notas.jpg)
+
+Em **Configurações → Modelos de Notas**, além dos 6 templates padrão (**Padrão Executivo**, **1:1 / Alinhamento Individual**, **Daily / Standup**, **Alinhamento Semanal**, **Comercial / Descoberta** e **Entrevista**), você pode criar seus próprios templates definindo nome, descrição e seções personalizadas.
+
+---
+
+### 10. Gravação, Controle Flutuante e Cancelamento de Eco
+
+![Configurações de Gravação e Áudio](docs/screenshots/11-gravacao.jpg)
+
+Em **Configurações → Gravação**, controle:
+- **Controle flutuante durante a gravação:** um pin arrastável que permanece visível sobre outras janelas para pausar, parar e abrir notas rápidas com salvamento automático instantâneo.
+- **Áudio do sistema (ScreenCaptureKit)** e **Cancelamento de eco (Voice Processing)** para evitar vazamento das caixas de som no microfone.
+- **Lembrete personalizado** e atalhos rápidos para os ajustes de privacidade do macOS.
+
+---
+
+### 11. Servidor MCP nativo (Stdio, HTTP/SSE, REST & OpenAPI)
+
+![Configurações do Servidor MCP](docs/screenshots/10-servidor-mcp.jpg)
+
+Em **Configurações → Servidor MCP**, o AnotAI expõe suas reuniões e controles de gravação via **Model Context Protocol**:
+- Compatível com clientes locais via `stdio` (**Claude Desktop**, **Antigravity**, **Cursor**, **Gemini CLI**, **Codex CLI**).
+- Servidor HTTP/SSE nativo na porta `4041` com suporte opcional a rede externa (`0.0.0.0`), autenticação por **Bearer Token** e esquema **OpenAPI 3.0** automático em `/openapi.json` para **ChatGPT Custom GPTs / Actions** e **Gemini Cloud** via Cloudflare Tunnel ou ngrok.
+
+---
+
+### 12. Atualização automática em 1 clique dentro do app
+
+![Configurações de Atualizações](docs/screenshots/06-atualizacoes.jpg)
+
+A partir da **v1.7.3**, quando sair uma nova release no GitHub, você atualiza com **um único clique** em **Atualizar** (banner no app) ou **Atualizar e reiniciar** em **Configurações → Atualizações**. O próprio AnotAI baixa o `.zip`, valida assinatura e bundle, substitui o `.app` de forma atômica (com backup/rollback e suporte a senha admin quando instalado em `/Applications`), limpa a quarentena e reinicia automaticamente.
+
+---
+
+## Instalação
+
+### Opção 1 — Baixar a release pronta (recomendado)
+1. Baixe o arquivo `anotAI-vX.X.X.zip` mais recente em [Releases](https://github.com/NatanMendes0/AnotAI-macos/releases/latest).
+2. Extraia e mova `AnotAI.app` para `/Applications` ou `~/Applications`.
+3. Se quiser usar o Whisper offline, instale o `whisper-cpp`:
+   ```bash
+   brew install whisper-cpp
+   ```
+4. A partir da `v1.7.3`, todas as próximas atualizações podem ser feitas em **1 clique** dentro do próprio app.
+
+### Opção 2 — Compilar a partir do código-fonte
 
 ```bash
-brew install whisper-cpp # somente para usar o Whisper local ou fallback local
+brew install whisper-cpp # opcional: necessário apenas para Whisper local ou fallback
 git clone https://github.com/NatanMendes0/AnotAI-macos.git
 cd AnotAI-macos
-make run
+make install # compila em release e instala em ~/Applications/AnotAI.app
 ```
 
-Na primeira abertura, o AnotAI apresenta a gravação, a transcrição e o Resumo por IA, e pede que você confirme onde salvar as reuniões. O destino inicial é `iCloud Drive/AnotAI/meetings` quando o iCloud Drive estiver acessível. Caso contrário, o app oferece `~/Library/Application Support/AnotAI/Library/meetings`. Ao escolher outra pasta, o destino é a subpasta `AnotAI/meetings` dentro dela.
+Outros alvos úteis do `Makefile`:
+- `make run` — compila e abre `build/AnotAI.app`
+- `make test` (`swift test`) — executa a suíte de testes (**75 testes em 18 suítes**)
+- `make icon` — gera `Support/AppIcon.icns`
+- `make clean` — limpa `.build` e `build`
 
-Se já usava o Muesli, você pode copiar o histórico na primeira abertura. Se escolher salvar as reuniões no iCloud Drive, o macOS sincroniza os arquivos com a sua conta. O AnotAI tem permissões, ajustes e chaves próprios.
+---
 
-Em **Configurações → Geral**, você pode trocar a pasta ou restaurar o padrão. O AnotAI copia o histórico antes de ativar o novo destino. Se a mesma reunião tiver versões diferentes, ele usa a versão da biblioteca ativa e guarda a outra em **Backups de migração**, na pasta da biblioteca de destino. Se o Finder mostrar itens do iCloud que ainda estejam apenas na nuvem, selecione **Baixar Agora** nesses itens antes de tentar copiar novamente.
+## Arquitetura do Projeto
 
-Depois da apresentação, o app pode abrir o checklist de configuração:
-
-1. **Microfone** — conceda a permissão solicitada pelo macOS.
-2. **Áudio do sistema** — habilite o AnotAI em *Ajustes do Sistema → Privacidade e Segurança → Gravação de Áudio e Sistema*. O macOS exige essa permissão mesmo para capturar somente áudio. Reinicie o AnotAI depois de concedê-la.
-3. **Provedor de IA** *(opcional)* — configure Groq, Gemini, OpenAI ou compatível, Anthropic ou Ollama. Provedores remotos recebem texto da reunião quando você usa **Aprimorar** ou **Perguntar**; o Ollama pode processar essas solicitações localmente.
-
-Você pode gravar e anotar assim que liberar o microfone. Para transcrever, escolha um provedor na nuvem ou configure o executável e um modelo do Whisper local em **Configurações → Transcrição**.
-
-Durante a gravação, o aviso técnico mostra o comportamento configurado para captura, transcrição, fallback e aprimoramento automático. Não é criado arquivo de vídeo.
-
-Fluxo básico: clique em **+ Nova reunião**, converse e anote os pontos importantes, clique em **Parar gravação** e use **✨ Aprimorar** para gerar o **Resumo por IA** — ou deixe o aprimoramento automático ativado nas configurações.
-
-## Dicas de uso
-
-- **Gere um Resumo por IA.** Abra a aba **Prompt para Resumo por IA** e selecione **Copiar prompt e transcrição** para colar as instruções, anotações e a transcrição disponível na IA de sua preferência.
-- **Faça notas rápidas, sem se preocupar com a forma.** Anotações como `rever preço — Ana cuida do redesign` já ajudam: a transcrição fornece o contexto e suas notas destacam o que importa.
-- **Escolha o Template do Resumo.** Os templates Executivo, 1:1, Standup, Alinhamento Semanal, Comercial e Entrevista mudam a estrutura do Resumo por IA. Selecione um deles no cabeçalho da reunião.
-- **Prefira fones de ouvido.** O cancelamento de eco ajuda a evitar que o áudio dos outros participantes volte pelo microfone. Fones melhoram ainda mais a separação das fontes.
-- **Transcreva novamente a partir do áudio.** No menu **⋯**, você pode reprocessar os arquivos de áudio com Whisper local — por exemplo, depois de trocar o modelo ou se a transcrição não tiver sido concluída.
-- **Pergunte sobre uma reunião.** Selecione **Perguntar à IA** ao lado de **Transcrição** no painel direito. As respostas usam as notas e a transcrição da reunião. Arraste o divisor ao lado das notas para ajustar a largura do painel.
-- **Organize a barra lateral.** Recolha categorias que não estiver usando para ter uma visão geral mais compacta; expanda-as novamente quando quiser acessar as conversas.
-
-## Provedores de IA para aprimorar notas e responder perguntas
-
-| Provedor | Configuração | Observações |
-|---|---|---|
-| **Automático** | Configure um ou mais provedores | Tenta os provedores configurados nesta ordem: Groq, Gemini, Anthropic, OpenAI e Ollama. |
-| **Groq** | Chave de API em Configurações → Modelos de IA | API de chat compatível com OpenAI; permite rotação entre várias chaves. |
-| **Google Gemini** | Chave de API em Configurações → Modelos de IA | API `generateContent` do Gemini; permite rotação entre várias chaves. |
-| **OpenAI e compatíveis** | Chave de API e URL-base em Configurações → Modelos de IA | Aceita endpoints compatíveis com OpenAI, inclusive endpoints locais ou proxies. |
-| **Anthropic Claude** | Chave de API em Configurações → Modelos de IA | Usa a API Messages da Anthropic; permite rotação entre várias chaves. |
-| **Ollama** | Execute o Ollama e selecione um modelo | Endpoint local de chat. Transcrições longas são reduzidas para caber no limite do prompt. |
-
-Para **transcrição de fala (STT)**, os mecanismos disponíveis são Whisper local, Groq, OpenAI e OpenRouter. O STT na nuvem envia trechos de áudio ao provedor selecionado. O Whisper local pode ser usado como fallback quando configurado.
-
-## Modelos Whisper
-
-| Modelo | Tamanho aproximado | Indicação |
-|---|---:|---|
-| `tiny.en` | 75 MB | Máquinas mais antigas |
-| **`base.en`** | 142 MB | Opção recomendada para começar |
-| `small.en` | 466 MB | Áudio ruidoso ou sotaques variados |
-| `large-v3-turbo` | 1,5 GB | Maior qualidade e outros idiomas; configure o idioma como `auto` |
-
-Baixe e selecione modelos em **Configurações → Transcrição**.
-
-## Arquitetura
+O projeto não utiliza dependências Swift externas — apenas frameworks nativos da Apple (`Package.swift`, macOS 14+, Swift 5.9+):
 
 ```text
 Sources/AnotAI/
-├── Audio/                      captura e divisão do áudio
-│   ├── MicRecorder             captura via AVAudioEngine e processamento de voz opcional (AEC)
-│   ├── SystemAudioRecorder     captura de áudio via ScreenCaptureKit; quadros de vídeo são descartados
-│   ├── StreamConverter         conversão para áudio mono Int16 a 16 kHz
-│   ├── RecordingSession        WAVs da sessão e trechos de ~20 s com detecção de silêncio
-│   └── WavWriter               gravação progressiva de WAV
-├── Transcription/
-│   ├── WhisperTranscriber      integração com whisper-cli, JSON e filtros de artefatos
-│   ├── TranscriptionPipeline   fila serial de trechos, segmentos e persistência
-│   ├── CloudTranscriber        APIs de fala Groq/OpenAI/OpenRouter e divisão em lotes
-│   └── WhisperModels           catálogo e download de modelos
-├── Enhance/
-│   ├── Enhancer                clientes Groq/Gemini/OpenAI/Anthropic/Ollama e prompts
-│   └── Templates               estruturas de notas (Auto, 1:1, Vendas etc.)
-├── Storage/MeetingStore        JSON como fonte de dados e espelhos Markdown; exclusão via Lixo
-├── MCP/                        servidor Model Context Protocol (stdio, HTTP/SSE, REST e OpenAPI)
-│   ├── MCPSpec                 especificação JSON-RPC 2.0 e AnyCodable
-│   ├── MCPService              15 ferramentas, recursos e prompts MCP integrados ao app
-│   ├── MCPHTTPServer           servidor HTTP/SSE nativo com Network.framework
-│   ├── MCPStdioTransport       transporte stdio para CLI e IDEs locais
-│   └── MCPServerManager        gerenciamento do ciclo de vida no app
-├── UI/                         interface SwiftUI: barra lateral, abas, gravação, configuração
-└── Support/                    preferências, Keychain, permissões e CLI interno
+├── AnotAIApp.swift                 # App principal, atalhos (⌘N, ⌘., ⌘+, ⌘-, ⌘0) e MenuBarExtra
+├── RecordingController.swift       # Controle de sessão de gravação e pipeline de áudio/STT
+├── Audio/                          # MicRecorder, SystemAudioRecorder, StreamConverter, RecordingSession, WavWriter, AudioLevelHistory
+├── Transcription/                  # TranscriptionPipeline, WhisperTranscriber, WhisperModels, CloudTranscriber, TranscriptionAudio
+├── Enhance/                        # Enhancer (Groq/Gemini/OpenAI/Anthropic/Ollama) e Templates
+├── Storage/                        # Meeting, MeetingStore, LibraryStorage, LibraryController
+├── MCP/                            # MCPSpec, MCPService (15 tools), MCPHTTPServer, MCPStdioTransport, MCPServerManager
+├── UI/                             # Views SwiftUI bento, RecordingOverlayController, CoastalTheme, UIScale
+└── Support/                        # AppVersion, AppSettings, UpdateChecker, UpdateInstaller, AnotAICLI, KeyPool, KeychainHelper, Permissions
 ```
 
-As categorias são armazenadas em `categories.json`; cada reunião guarda o identificador da categoria em `meeting.json`. Reuniões antigas sem esse campo continuam válidas e aparecem em **Sem categoria**.
+### Estrutura das reuniões em disco
 
-O projeto não tem dependências Swift externas: usa frameworks da Apple e, opcionalmente, o executável `whisper-cli` para transcrição local.
+```text
+<Pasta da Biblioteca>/
+├── categories.json                 # Categorias criadas pelo usuário
+├── templates.json                  # Templates personalizados
+├── meetings/
+│   └── YYYY-MM-DD-HHmmss-<uuid8>/
+│       ├── meeting.json            # Metadados, notas, transcrição, resumo e chat
+│       ├── notes.md                # Notas rápidas
+│       ├── transcript.md           # Transcrição formatada
+│       ├── enhanced.md             # Resumo por IA
+│       ├── mic.wav                 # Áudio do microfone (16 kHz mono)
+│       └── system.wav              # Áudio do sistema (16 kHz mono)
+└── Backups de migração/            # Cópias preservadas em conflitos de migração
+```
 
-### CLI interno e MCP
+---
+
+## Servidor MCP & CLI Interno
+
+### CLI disponível no binário
 
 ```bash
-AnotAI --mcp                  # executa o servidor MCP sobre stdio (JSON-RPC 2.0)
-AnotAI --mcp-serve            # executa o servidor HTTP/SSE MCP na porta padrão (4041)
-AnotAI --selftest             # verifica armazenamento, WAV e parser
-AnotAI --transcribe arquivo.wav # transcreve um arquivo pelo caminho Whisper do app
-AnotAI --enhance-test         # testa o provedor de IA configurado
+AnotAI --version                  # exibe a versão instalada
+AnotAI --mcp                      # executa servidor MCP sobre stdio (JSON-RPC 2.0)
+AnotAI --mcp-serve [--port 4041]  # executa servidor HTTP/SSE/REST MCP
+AnotAI --mcp-test                 # executa testes do protocolo MCP
+AnotAI --selftest                 # testa armazenamento, WAV e parser
+AnotAI --transcribe arquivo.wav   # transcreve um WAV usando a config Whisper do app
+AnotAI --enhance-test             # testa o provedor de IA configurado
+AnotAI --mictest [log]            # diagnostica 3,5 s de microfone com e sem cancelamento de eco
 ```
 
-## Servidor MCP (Model Context Protocol)
+> **Modo Live vs. Headless:** quando a janela do AnotAI está aberta, chamadas via `AnotAI --mcp` são encaminhadas automaticamente à instância ativa (permitindo iniciar/parar gravações e ler a transcrição ao vivo). Se o app estiver fechado, o servidor lê e escreve direto nos arquivos locais.
 
-O AnotAI inclui suporte nativo a **Model Context Protocol (MCP)**, permitindo que agentes e LLMs locais ou na nuvem consultem suas reuniões, notas, transcrições e controlem gravações ao vivo.
+### Exemplo para clientes `stdio` (`claude_desktop_config.json`, Antigravity `mcp.json`, `.cursor/mcp.json`)
 
-O servidor funciona em dois modos simultâneos:
-1. **Local (`stdio`)**: ideal para **Claude Desktop**, **Antigravity**, **Cursor**, **Gemini CLI** e **Codex CLI**.
-2. **HTTP / SSE / REST / OpenAPI**: ideal para conectar **Gemini Cloud**, **ChatGPT (Web / Custom GPTs / Actions)** e agentes remotos através de um túnel seguro.
-
-### 1. Conectando Clientes Locais (stdio)
-
-Adicione a configuração no arquivo correspondente do seu cliente de IA (substitua pelo caminho do seu executável ou utilize o bundle instalado em `/Applications/AnotAI.app` ou `~/Applications/AnotAI.app`):
-
-#### Claude Desktop (`claude_desktop_config.json`) / Antigravity (`mcp.json`):
 ```json
 {
   "mcpServers": {
     "anotai": {
-      "command": "/Applications/AnotAI.app/Contents/MacOS/AnotAI",
+      "command": "/Users/SEU_USUARIO/Applications/AnotAI.app/Contents/MacOS/AnotAI",
       "args": ["--mcp"]
     }
   }
 }
 ```
 
-#### Cursor (`.cursor/mcp.json`):
-```json
-{
-  "mcpServers": {
-    "anotai": {
-      "command": "/Applications/AnotAI.app/Contents/MacOS/AnotAI",
-      "args": ["--mcp"]
-    }
-  }
-}
-```
+### Ferramentas, Recursos e Prompts MCP
 
-> **Dica:** quando o aplicativo do AnotAI estiver aberto na sua barra de menus ou tela, as requisições enviadas via `AnotAI --mcp` são encaminhadas automaticamente para a janela ativa. Isso significa que ferramentas como `start_recording` e `stop_recording` controlam a gravação ao vivo na interface! Se o app estiver fechado, o servidor opera em modo headless diretamente contra os arquivos locais em disco.
+- **15 Ferramentas:** `list_meetings`, `get_meeting`, `search_meetings`, `create_meeting`, `update_notes`, `set_enhanced_notes`, `enhance_meeting`, `delete_meeting`, `list_categories`, `create_category`, `list_templates`, `get_recording_status`, `start_recording`, `stop_recording`, `get_live_transcript`.
+- **3 Recursos:** `anotai://status`, `anotai://meetings`, `anotai://meetings/{id}`.
+- **3 Prompts:** `summarize_meeting`, `extract_action_items`, `meeting_prep`.
 
 ---
-
-### 2. Conectando Gemini Cloud e ChatGPT (Web / Custom GPTs)
-
-Modelos hospedados na nuvem (como o ChatGPT Web ou o Gemini Cloud) não conseguem acessar diretamente o IP local `127.0.0.1` do seu Mac. Para conectá-los com segurança:
-
-1. Ative o servidor em **Configurações → Servidor MCP** no AnotAI.
-2. Copie seu **Token de Autenticação (Bearer)** gerado nas configurações.
-3. Exponha a porta do AnotAI (padrão: `4041`) através de um túnel seguro, como o [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) ou [ngrok](https://ngrok.com/):
-
-```bash
-# Com Cloudflare Tunnel:
-cloudflared tunnel --url http://localhost:4041
-
-# Ou com ngrok:
-ngrok http 4041
-```
-
-#### Para o Gemini Cloud (MCP SSE):
-Configure o conector MCP remoto apontando para o endpoint SSE do seu túnel:
-- **URL SSE**: `https://<seu-tunnel>.trycloudflare.com/sse`
-- **Cabeçalho de Autenticação**: `Authorization: Bearer <seu-token-mcp>`
-
-#### Para o ChatGPT (Custom GPTs / Actions com OpenAPI):
-O AnotAI gera automaticamente uma especificação OpenAPI 3.0 completa para todas as ferramentas:
-- No editor do seu Custom GPT, clique em **Create new action**.
-- Escolha **Import from URL** e informe: `https://<seu-tunnel>.trycloudflare.com/openapi.json`
-- Em **Authentication**, selecione **API Key**, tipo **Bearer**, e cole seu token do AnotAI.
-- Agora o ChatGPT pode pesquisar reuniões, buscar transcrições e adicionar anotações diretamente na sua conversa!
-
----
-
-### Ferramentas disponíveis (Tools)
-
-| Ferramenta | Descrição |
-|---|---|
-| `list_meetings` | Lista reuniões ordenadas por data (suporta limite, offset e filtro por categoria). |
-| `get_meeting` | Obtém detalhes completos de uma reunião (metadados, notas, transcrição, resumo aprimorado). |
-| `search_meetings` | Busca textual em títulos, notas, transcrições e resumos das reuniões. |
-| `get_meeting_transcript` | Retorna a transcrição completa com marcações de tempo e identificação de oradores (Eu / Outros). |
-| `get_meeting_notes` | Retorna as notas rápidas anotadas pelo usuário durante a reunião. |
-| `get_meeting_enhanced` | Retorna o Resumo por IA (decisões, tópicos, próximos passos). |
-| `update_meeting_notes` | Atualiza ou acrescenta novas anotações rápidas a uma reunião existente. |
-| `update_meeting_enhanced` | Salva uma nova versão ou edição do Resumo por IA. |
-| `list_categories` | Lista todas as categorias de reuniões configuradas. |
-| `create_category` | Cria uma nova categoria no AnotAI com cor e ícone. |
-| `set_meeting_category` | Associa uma reunião a uma categoria específica. |
-| `list_templates` | Lista os modelos de notas disponíveis (1:1, Vendas, Stand-up, etc.). |
-| `start_recording` | Inicia uma nova reunião e começa a gravação de áudio ao vivo. |
-| `stop_recording` | Encerra a gravação da reunião em andamento. |
-| `get_recording_status` | Verifica se há uma gravação ativa no momento, duração e contagem de trechos. |
-| `get_live_transcript` | Retorna a transcrição em tempo real da reunião que está sendo gravada. |
-
-### Recursos e Prompts MCP
-
-- **Recursos (`resources/list`)**:
-  - `anotai://status`: Status operacional do app e servidor.
-  - `anotai://meetings`: Catálogo resumido de reuniões.
-  - `anotai://meetings/{id}`: Dados completos de uma reunião em formato JSON/Markdown.
-- **Prompts (`prompts/list`)**:
-  - `summarize_meeting`: Prompt otimizado para gerar resumo executivo.
-  - `extract_action_items`: Prompt para extrair decisões e tarefas com responsáveis.
-  - `meeting_prep`: Prompt de preparação com base em reuniões anteriores da mesma categoria.
 
 ## Solução de problemas
 
-- **“SwiftPM indisponível” durante a compilação** — algumas instalações das Command Line Tools incluem versões incompatíveis de SwiftPM e do SDK. `Scripts/build-app.sh` tenta compilar com `swiftc` diretamente como alternativa.
-- **A permissão de áudio do sistema está ativa, mas a captura falha** — reinicie o AnotAI depois de conceder a permissão. Após recompilar o app, talvez seja necessário desativar e reativar a permissão, pois a assinatura local pode mudar.
-- **A transcrição inclui palavras que ninguém disse durante o silêncio** — o Whisper pode alucinar em trechos silenciosos. O AnotAI detecta silêncio e filtra artefatos conhecidos, como “Thank you.” e `[BLANK_AUDIO]`, mas ambientes ruidosos ainda podem gerar falsos positivos.
-- **O texto do microfone aparece também como áudio do sistema** — isso pode ocorrer usando alto-falantes com o cancelamento de eco desativado. Ative-o em **Configurações → Gravação** ou use fones de ouvido.
-- **O microfone não grava ou há avisos de cancelamento de eco** — a unidade de processamento de voz da Apple (AUVoiceIO) pode falhar em alguns Macs, demorar para iniciar ou produzir silêncio. O AnotAI testa o mecanismo com limite de tempo, recorre ao microfone sem processamento quando necessário, verifica o áudio inicial e pode reiniciar a captura se o dispositivo de entrada mudar durante a reunião. Para diagnosticar, execute:
-  `./build/AnotAI.app/Contents/MacOS/AnotAI --mictest` (mostra contagens de buffers e níveis de pico com o cancelamento de eco ligado e desligado).
+- **“SwiftPM indisponível” durante a compilação:** algumas instalações das Command Line Tools possuem versões divergentes entre SwiftPM e SDK; `Scripts/build-app.sh` recorre automaticamente ao `swiftc` direto.
+- **Permissão de áudio do sistema ativa, mas captura falha:** reinicie o AnotAI após conceder a permissão em *Ajustes do Sistema → Privacidade e Segurança → Gravação de Tela e Áudio do Sistema*.
+- **Alucinações do Whisper em trechos silenciosos:** o AnotAI aplica gate de silêncio e filtra artefatos conhecidos (como `[BLANK_AUDIO]` e `Thank you.`), mas ruído de fundo intenso ainda pode gerar falsos positivos.
+- **Eco ou falha no microfone:** ative o cancelamento de eco em **Configurações → Gravação** (ou use fones de ouvido). Para diagnosticar o driver de microfone, execute `AnotAI --mictest`.
 
-## Próximos passos
+---
 
-- Integração com Calendário (EventKit): identificar reuniões e iniciar ou nomear gravações automaticamente
-- Importação de reuniões do Granola
-- Busca e conversa entre várias reuniões
-- Aprimoramento em streaming, com o Resumo por IA sendo atualizado enquanto é gerado
-- Assinatura e notarização oficiais para as versões distribuídas
-- Suporte a Windows/Linux… talvez em uma contribuição da comunidade 🙂
+## Releases Automáticas (CI/CD)
+
+Todo `push` na branch `main` dispara o workflow **Build macOS Release** (`.github/workflows/build-macos.yml`), que calcula a próxima versão de patch via `Scripts/prepare-release.py`, roda `swift test`, gera e verifica a assinatura de `AnotAI.app`, empacota `anotAI-vX.X.X.zip` e publica a release no GitHub — pronta para ser instalada em 1 clique pelos usuários.
+
+---
 
 ## Licença
 
-MIT — consulte [LICENSE](LICENSE). O AnotAI não é afiliado, endossado nem associado à Granola Inc.; “Granola” é citado apenas para descrever uma categoria de produto. 🎙️
+MIT — consulte [LICENSE](LICENSE). O AnotAI não é afiliado, endossado nem associado à Granola Inc. 🎙️
