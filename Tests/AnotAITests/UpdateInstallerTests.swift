@@ -262,4 +262,189 @@ struct UpdateInstallerTests {
             #expect(!terminated)
         }
     }
+
+    @Test func buildInstallScriptElevatedRelaunchUsesLaunchctlWithoutRootFallback() {
+        let script = UpdateInstaller.buildInstallScript(
+            pid: 1234,
+            sourceApp: URL(fileURLWithPath: "/tmp/src/AnotAI.app"),
+            targetApp: URL(fileURLWithPath: "/Applications/AnotAI.app"),
+            stagingRoot: URL(fileURLWithPath: "/tmp/src"),
+            userName: "natan",
+            relaunch: true
+        )
+        #expect(script.contains("launchctl asuser"))
+        #expect(script.contains("/usr/bin/sudo -u 'natan' -H /usr/bin/open -n"))
+        #expect(!script.contains("/usr/bin/su -l"))
+    }
+
+    @Test func extractZipFindAppAndValidateCodeSignature() throws {
+        let root = try makeTempDir(prefix: "anotai-zip")
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // 1. Valid signed bundle inside 1-level nested folder in zip
+        let srcParent = root.appendingPathComponent("src/Nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcParent, withIntermediateDirectories: true)
+        let app = srcParent.appendingPathComponent("AnotAI.app")
+        try createDummyBundle(at: app, markerText: "signed")
+
+        let sign = Process()
+        sign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", app.path]
+        try sign.run()
+        sign.waitUntilExit()
+        #expect(sign.terminationStatus == 0)
+
+        let zipURL = root.appendingPathComponent("valid.zip")
+        let zipProc = Process()
+        zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        zipProc.arguments = ["-c", "-k", "--keepParent", srcParent.path, zipURL.path]
+        try zipProc.run()
+        zipProc.waitUntilExit()
+        #expect(zipProc.terminationStatus == 0)
+
+        let extracted = root.appendingPathComponent("extracted", isDirectory: true)
+        try UpdateInstaller.extractZip(zipURL, to: extracted)
+        let foundApp = try UpdateInstaller.findAppBundle(in: extracted)
+        try UpdateInstaller.validateAppBundle(foundApp, verifyCodeSignature: true)
+
+        // Tamper with signed bundle -> codesign verify must reject
+        try "tampered".write(
+            to: foundApp.appendingPathComponent("Contents/Resources/version.txt"),
+            atomically: true,
+            encoding: .utf8
+        )
+        #expect(throws: Error.self) {
+            try UpdateInstaller.validateAppBundle(foundApp, verifyCodeSignature: true)
+        }
+
+        // 2. Empty zip without .app -> appBundleNotFound
+        let emptyDir = root.appendingPathComponent("empty", isDirectory: true)
+        try FileManager.default.createDirectory(at: emptyDir, withIntermediateDirectories: true)
+        try "hello".write(to: emptyDir.appendingPathComponent("readme.txt"), atomically: true, encoding: .utf8)
+        let noAppZip = root.appendingPathComponent("noapp.zip")
+        let noAppProc = Process()
+        noAppProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        noAppProc.arguments = ["-c", "-k", emptyDir.path, noAppZip.path]
+        try noAppProc.run()
+        noAppProc.waitUntilExit()
+        let extractedNoApp = root.appendingPathComponent("extracted-noapp", isDirectory: true)
+        try UpdateInstaller.extractZip(noAppZip, to: extractedNoApp)
+        #expect(throws: UpdateInstallerError.appBundleNotFound) {
+            _ = try UpdateInstaller.findAppBundle(in: extractedNoApp)
+        }
+
+        // 3. Corrupt zip -> extractionFailed
+        let corruptZip = root.appendingPathComponent("corrupt.zip")
+        try Data("not a zip".utf8).write(to: corruptZip)
+        #expect(throws: Error.self) {
+            try UpdateInstaller.extractZip(corruptZip, to: root.appendingPathComponent("bad-out"))
+        }
+    }
+
+    @Test func installScriptHandlesApostrophePath() throws {
+        let root = try makeTempDir(prefix: "anotai-apostrophe")
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let appsDir = root.appendingPathComponent("O'Connor Apps", isDirectory: true)
+        let stagingDir = root.appendingPathComponent("staging 'dir'", isDirectory: true)
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+
+        let targetApp = appsDir.appendingPathComponent("AnotAI.app")
+        let sourceApp = stagingDir.appendingPathComponent("AnotAI.app")
+        try createDummyBundle(at: targetApp, markerText: "v1")
+        try createDummyBundle(at: sourceApp, markerText: "v2-apostrophe")
+
+        let script = UpdateInstaller.buildInstallScript(
+            pid: 999_999,
+            sourceApp: sourceApp,
+            targetApp: targetApp,
+            stagingRoot: stagingDir,
+            userName: nil,
+            relaunch: false
+        )
+        let scriptURL = root.appendingPathComponent("install.sh")
+        try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+
+        let runner = Process()
+        runner.executableURL = URL(fileURLWithPath: "/bin/sh")
+        runner.arguments = [scriptURL.path]
+        try runner.run()
+        runner.waitUntilExit()
+
+        #expect(runner.terminationStatus == 0)
+        let content = try String(contentsOf: targetApp.appendingPathComponent("Contents/Resources/version.txt"), encoding: .utf8)
+        #expect(content == "v2-apostrophe")
+    }
+
+    @Test func finishStagedInstallAbortsIfRecordingStartsMidUpdateAndCleansStaging() async throws {
+        let root = try makeTempDir(prefix: "anotai-midrec")
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let stagingDir = root.appendingPathComponent("staging", isDirectory: true)
+        try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+        let appSource = root.appendingPathComponent("src/AnotAI.app", isDirectory: true)
+        try createDummyBundle(at: appSource, markerText: "v2")
+        let sign = Process()
+        sign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", appSource.path]
+        try sign.run()
+        sign.waitUntilExit()
+
+        let zipURL = stagingDir.appendingPathComponent("anotAI-v1.7.3.zip")
+        let zipProc = Process()
+        zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        zipProc.arguments = ["-c", "-k", "--keepParent", appSource.path, zipURL.path]
+        try zipProc.run()
+        zipProc.waitUntilExit()
+
+        let targetApp = root.appendingPathComponent("Apps/AnotAI.app")
+
+        let terminated = Atomic<Bool>(false)
+        let checker = await MainActor.run { UpdateChecker() }
+        await checker.runStagedInstall(
+            zipURL: zipURL,
+            stagingRoot: stagingDir,
+            targetURL: targetApp,
+            requiresAdmin: false,
+            isRecordingNow: { true },
+            terminateApp: { terminated.value = true }
+        )
+
+        await MainActor.run {
+            #expect(checker.installPhase == .idle)
+            #expect(checker.errorMessage?.localizedCaseInsensitiveContains("gravação") == true)
+            #expect(!terminated.value)
+            #expect(!FileManager.default.fileExists(atPath: stagingDir.path))
+            #expect(!FileManager.default.fileExists(atPath: targetApp.path))
+        }
+    }
+
+    @Test func finishStagedInstallCleansStagingWhenZipIsCorrupt() async throws {
+        let root = try makeTempDir(prefix: "anotai-corrupt")
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let stagingDir = root.appendingPathComponent("staging", isDirectory: true)
+        try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+        let badZip = stagingDir.appendingPathComponent("bad.zip")
+        try Data("invalid zip".utf8).write(to: badZip)
+
+        let checker = await MainActor.run { UpdateChecker() }
+        let terminated = Atomic<Bool>(false)
+        await checker.runStagedInstall(
+            zipURL: badZip,
+            stagingRoot: stagingDir,
+            targetURL: root.appendingPathComponent("Apps/AnotAI.app"),
+            requiresAdmin: false,
+            isRecordingNow: { false },
+            terminateApp: { terminated.value = true }
+        )
+
+        await MainActor.run {
+            #expect(checker.installPhase == .idle)
+            #expect(checker.errorMessage != nil)
+            #expect(!terminated.value)
+            #expect(!FileManager.default.fileExists(atPath: stagingDir.path))
+        }
+    }
 }

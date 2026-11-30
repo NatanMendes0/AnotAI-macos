@@ -100,6 +100,7 @@ final class UpdateChecker: NSObject, ObservableObject {
         let task = session.downloadTask(with: url)
         downloadTask = task
         task.resume()
+        session.finishTasksAndInvalidate()
     }
 
     func installUpdate(
@@ -150,6 +151,7 @@ final class UpdateChecker: NSObject, ObservableObject {
             let task = session.downloadTask(with: url)
             downloadTask = task
             task.resume()
+            session.finishTasksAndInvalidate()
         }
     }
 
@@ -235,58 +237,92 @@ final class UpdateChecker: NSObject, ObservableObject {
     }
 
     private func finishStagedInstall(zipURL: URL, context: PendingInstallContext) {
+        Task {
+            await runStagedInstall(
+                zipURL: zipURL,
+                stagingRoot: context.stagingRoot,
+                targetURL: context.targetURL,
+                requiresAdmin: context.requiresAdmin,
+                terminateApp: context.terminateApp
+            )
+        }
+    }
+
+    func runStagedInstall(
+        zipURL: URL,
+        stagingRoot: URL,
+        targetURL: URL,
+        requiresAdmin: Bool,
+        isRecordingNow: @escaping @MainActor () -> Bool = {
+            RecordingController.shared?.isRecording == true || RecordingController.shared?.isChangingCapture == true
+        },
+        terminateApp: @escaping @MainActor () -> Void = { NSApp.terminate(nil) }
+    ) async {
         installPhase = .preparing
         let pid = ProcessInfo.processInfo.processIdentifier
         let userName = NSUserName()
 
-        Task {
-            do {
-                let scriptURL: URL = try await Task.detached(priority: .userInitiated) {
-                    let extractDir = context.stagingRoot.appendingPathComponent("extracted", isDirectory: true)
-                    try UpdateInstaller.extractZip(zipURL, to: extractDir)
-                    let appURL = try UpdateInstaller.findAppBundle(in: extractDir)
-                    try UpdateInstaller.validateAppBundle(appURL)
-                    UpdateInstaller.stripQuarantine(at: appURL)
+        do {
+            let scriptURL: URL = try await Task.detached(priority: .userInitiated) {
+                let extractDir = stagingRoot.appendingPathComponent("extracted", isDirectory: true)
+                try UpdateInstaller.extractZip(zipURL, to: extractDir)
+                let appURL = try UpdateInstaller.findAppBundle(in: extractDir)
+                try UpdateInstaller.validateAppBundle(appURL)
+                UpdateInstaller.stripQuarantine(at: appURL)
 
-                    let script = UpdateInstaller.buildInstallScript(
-                        pid: pid,
-                        sourceApp: appURL,
-                        targetApp: context.targetURL,
-                        stagingRoot: context.stagingRoot,
-                        userName: userName,
-                        relaunch: true
-                    )
-                    let scriptFile = context.stagingRoot.appendingPathComponent("install-update.sh")
-                    try script.write(to: scriptFile, atomically: true, encoding: .utf8)
-                    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptFile.path)
-                    return scriptFile
-                }.value
+                let script = UpdateInstaller.buildInstallScript(
+                    pid: pid,
+                    sourceApp: appURL,
+                    targetApp: targetURL,
+                    stagingRoot: stagingRoot,
+                    userName: userName,
+                    relaunch: true
+                )
+                let scriptFile = stagingRoot.appendingPathComponent("install-update.sh")
+                try script.write(to: scriptFile, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptFile.path)
+                return scriptFile
+            }.value
 
-                installPhase = .installing
-                NotificationCenter.default.post(name: .flushMeetingNotes, object: nil)
-                RecordingController.shared?.store.flushNotes()
-
-                try await Task.detached(priority: .userInitiated) {
-                    try UpdateInstaller.runDetachedInstallScript(
-                        scriptURL: scriptURL,
-                        requiresAdmin: context.requiresAdmin,
-                        userName: userName
-                    )
-                }.value
-
-                pendingInstall = nil
-                context.terminateApp()
-            } catch let err as UpdateInstallerError where err == .cancelled {
-                try? FileManager.default.removeItem(at: context.stagingRoot)
+            if isRecordingNow() {
+                try? FileManager.default.removeItem(at: stagingRoot)
                 pendingInstall = nil
                 installPhase = .idle
-                errorMessage = nil
-            } catch {
-                try? FileManager.default.removeItem(at: context.stagingRoot)
-                pendingInstall = nil
-                installPhase = .idle
-                errorMessage = error.localizedDescription
+                errorMessage = "Pare a gravação antes de instalar a atualização."
+                return
             }
+
+            installPhase = .installing
+            NotificationCenter.default.post(name: .flushMeetingNotes, object: nil)
+            RecordingController.shared?.store.flushNotes()
+
+            try await Task.detached(priority: .userInitiated) {
+                try UpdateInstaller.runDetachedInstallScript(
+                    scriptURL: scriptURL,
+                    requiresAdmin: requiresAdmin,
+                    userName: userName
+                )
+            }.value
+
+            if isRecordingNow() {
+                pendingInstall = nil
+                installPhase = .idle
+                errorMessage = "Pare a gravação antes de instalar a atualização."
+                return
+            }
+
+            pendingInstall = nil
+            terminateApp()
+        } catch let err as UpdateInstallerError where err == .cancelled {
+            try? FileManager.default.removeItem(at: stagingRoot)
+            pendingInstall = nil
+            installPhase = .idle
+            errorMessage = nil
+        } catch {
+            try? FileManager.default.removeItem(at: stagingRoot)
+            pendingInstall = nil
+            installPhase = .idle
+            errorMessage = error.localizedDescription
         }
     }
 }

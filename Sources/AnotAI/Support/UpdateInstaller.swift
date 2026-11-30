@@ -169,10 +169,12 @@ enum UpdateInstaller {
         if relaunch {
             if let userName, !userName.isEmpty {
                 let user = shellQuote(userName)
-                let openCmd = shellQuote("/usr/bin/open -n \(dst)")
                 relaunchBlock = """
                 if [ "$(/usr/bin/id -u)" = "0" ]; then
-                    /usr/bin/su -l \(user) -c \(openCmd) >/dev/null 2>&1 || /usr/bin/open -n \(dst) >/dev/null 2>&1 || true
+                    TARGET_UID="$(/usr/bin/id -u \(user) 2>/dev/null || true)"
+                    if [ -n "$TARGET_UID" ]; then
+                        /bin/launchctl asuser "$TARGET_UID" /usr/bin/sudo -u \(user) -H /usr/bin/open -n \(dst) >/dev/null 2>&1 || true
+                    fi
                 else
                     /usr/bin/open -n \(dst) >/dev/null 2>&1 || true
                 fi
@@ -292,8 +294,8 @@ enum UpdateInstaller {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = errPipe
         try process.run()
-        process.waitUntilExit()
         let data = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
         let stderr = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return (process.terminationStatus, stderr)
     }
