@@ -11,7 +11,26 @@ struct UpdateReleaseInfo: Equatable {
     let zipName: String
 }
 
-/// Checks GitHub Releases (`NatanMendes0/AnotAI-macos`) for new versions and downloads updates.
+enum UpdatePhase: Equatable {
+    case idle
+    case downloading(progress: Double)
+    case preparing
+    case installing
+}
+
+private enum UpdateDownloadTarget {
+    case downloads(filename: String)
+    case staging(zipURL: URL)
+}
+
+private struct PendingInstallContext {
+    let stagingRoot: URL
+    let targetURL: URL
+    let requiresAdmin: Bool
+    let terminateApp: @MainActor () -> Void
+}
+
+/// Checks GitHub Releases (`NatanMendes0/AnotAI-macos`) for new versions and installs or downloads updates.
 @MainActor
 final class UpdateChecker: NSObject, ObservableObject {
     @Published var availableUpdate: UpdateReleaseInfo?
@@ -22,9 +41,15 @@ final class UpdateChecker: NSObject, ObservableObject {
     @Published var downloading = false
     @Published var downloadProgress: Double = 0
     @Published var downloadedFileURL: URL?
+    @Published var installPhase: UpdatePhase = .idle
+
+    var isBusy: Bool {
+        checking || installPhase != .idle || downloading
+    }
 
     private var downloadTask: URLSessionDownloadTask?
-    private nonisolated let targetFilename = Atomic<String>(AppVersion.macZipName)
+    private nonisolated let downloadTarget = Atomic<UpdateDownloadTarget>(.downloads(filename: AppVersion.macZipName))
+    private var pendingInstall: PendingInstallContext?
 
     func checkOnLaunch() {
         Task { await check(interactive: false) }
@@ -61,17 +86,71 @@ final class UpdateChecker: NSObject, ObservableObject {
     }
 
     func downloadUpdate() {
-        guard let info = availableUpdate, !downloading, let url = URL(string: info.zipURL) else { return }
+        guard let info = availableUpdate, !isBusy, let url = URL(string: info.zipURL) else { return }
         downloading = true
         downloadProgress = 0
         errorMessage = nil
         downloadedFileURL = nil
-        targetFilename.value = info.zipName.isEmpty ? AppVersion.macZipName : info.zipName
+        pendingInstall = nil
+        let filename = info.zipName.isEmpty ? AppVersion.macZipName : info.zipName
+        downloadTarget.value = .downloads(filename: filename)
+        installPhase = .downloading(progress: 0)
 
         let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
         let task = session.downloadTask(with: url)
         downloadTask = task
         task.resume()
+    }
+
+    func installUpdate(
+        isRecording: Bool,
+        currentBundleURL: URL = Bundle.main.bundleURL,
+        terminateApp: @escaping @MainActor () -> Void = { NSApp.terminate(nil) }
+    ) {
+        guard let info = availableUpdate, !isBusy else { return }
+
+        if isRecording {
+            errorMessage = "Pare a gravação antes de instalar a atualização."
+            return
+        }
+
+        switch UpdateInstaller.resolveTarget(bundleURL: currentBundleURL) {
+        case .unsupported(let reason):
+            errorMessage = reason
+            return
+        case .replaceBundle(let targetURL, let requiresAdmin):
+            guard let url = URL(string: info.zipURL) else {
+                errorMessage = "URL de download inválida."
+                return
+            }
+            let stagingRoot = FileManager.default.temporaryDirectory
+                .appendingPathComponent("anotai-update-\(UUID().uuidString)", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+
+            let zipURL = stagingRoot.appendingPathComponent(info.zipName.isEmpty ? AppVersion.macZipName : info.zipName)
+            errorMessage = nil
+            downloadedFileURL = nil
+            downloading = true
+            downloadProgress = 0
+            installPhase = .downloading(progress: 0)
+            downloadTarget.value = .staging(zipURL: zipURL)
+            pendingInstall = PendingInstallContext(
+                stagingRoot: stagingRoot,
+                targetURL: targetURL,
+                requiresAdmin: requiresAdmin,
+                terminateApp: terminateApp
+            )
+
+            let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            let task = session.downloadTask(with: url)
+            downloadTask = task
+            task.resume()
+        }
     }
 
     func openReleasePage() {
@@ -103,8 +182,7 @@ final class UpdateChecker: NSObject, ObservableObject {
 
     private func fetchLatestRelease() async throws -> UpdateReleaseInfo? {
         let apiURL = URL(string: "https://api.github.com/repos/\(AppVersion.githubRepo)/releases/latest")!
-        var req = URLRequest(url: apiURL)
-        req.timeoutInterval = 10
+        var req = URLRequest(url: apiURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         req.setValue("AnotAI-macOS/\(AppVersion.current)", forHTTPHeaderField: "User-Agent")
 
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -135,8 +213,7 @@ final class UpdateChecker: NSObject, ObservableObject {
 
         // Fallback via HTML redirect if GitHub API returns 403 rate limit
         let webURL = URL(string: "https://github.com/\(AppVersion.githubRepo)/releases/latest")!
-        var wReq = URLRequest(url: webURL)
-        wReq.timeoutInterval = 10
+        var wReq = URLRequest(url: webURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         wReq.setValue("AnotAI-macOS/\(AppVersion.current)", forHTTPHeaderField: "User-Agent")
         let (_, wResp) = try await URLSession.shared.data(for: wReq)
         if let finalURL = wResp.url?.absoluteString, finalURL.contains("/releases/tag/") {
@@ -156,6 +233,62 @@ final class UpdateChecker: NSObject, ObservableObject {
         }
         return nil
     }
+
+    private func finishStagedInstall(zipURL: URL, context: PendingInstallContext) {
+        installPhase = .preparing
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let userName = NSUserName()
+
+        Task {
+            do {
+                let scriptURL: URL = try await Task.detached(priority: .userInitiated) {
+                    let extractDir = context.stagingRoot.appendingPathComponent("extracted", isDirectory: true)
+                    try UpdateInstaller.extractZip(zipURL, to: extractDir)
+                    let appURL = try UpdateInstaller.findAppBundle(in: extractDir)
+                    try UpdateInstaller.validateAppBundle(appURL)
+                    UpdateInstaller.stripQuarantine(at: appURL)
+
+                    let script = UpdateInstaller.buildInstallScript(
+                        pid: pid,
+                        sourceApp: appURL,
+                        targetApp: context.targetURL,
+                        stagingRoot: context.stagingRoot,
+                        userName: userName,
+                        relaunch: true
+                    )
+                    let scriptFile = context.stagingRoot.appendingPathComponent("install-update.sh")
+                    try script.write(to: scriptFile, atomically: true, encoding: .utf8)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptFile.path)
+                    return scriptFile
+                }.value
+
+                installPhase = .installing
+                NotificationCenter.default.post(name: .flushMeetingNotes, object: nil)
+                RecordingController.shared?.store.flushNotes()
+
+                try await Task.detached(priority: .userInitiated) {
+                    try UpdateInstaller.runDetachedInstallScript(
+                        scriptURL: scriptURL,
+                        requiresAdmin: context.requiresAdmin,
+                        userName: userName
+                    )
+                }.value
+
+                pendingInstall = nil
+                context.terminateApp()
+            } catch let err as UpdateInstallerError where err == .cancelled {
+                try? FileManager.default.removeItem(at: context.stagingRoot)
+                pendingInstall = nil
+                installPhase = .idle
+                errorMessage = nil
+            } catch {
+                try? FileManager.default.removeItem(at: context.stagingRoot)
+                pendingInstall = nil
+                installPhase = .idle
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
 }
 
 extension UpdateChecker: URLSessionDownloadDelegate {
@@ -164,7 +297,12 @@ extension UpdateChecker: URLSessionDownloadDelegate {
                                 totalBytesExpectedToWrite: Int64) {
         guard totalBytesExpectedToWrite > 0 else { return }
         let p = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-        Task { @MainActor in self.downloadProgress = p }
+        Task { @MainActor in
+            self.downloadProgress = p
+            if case .downloading = self.installPhase {
+                self.installPhase = .downloading(progress: p)
+            }
+        }
     }
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
@@ -172,16 +310,30 @@ extension UpdateChecker: URLSessionDownloadDelegate {
         if let status = (downloadTask.response as? HTTPURLResponse)?.statusCode,
            !(200..<300).contains(status) {
             Task { @MainActor in
+                if let pending = self.pendingInstall {
+                    try? FileManager.default.removeItem(at: pending.stagingRoot)
+                    self.pendingInstall = nil
+                }
                 self.downloading = false
                 self.downloadProgress = 0
                 self.downloadTask = nil
+                self.installPhase = .idle
                 self.errorMessage = "Não foi possível baixar a atualização (HTTP \(status))."
             }
             return
         }
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser
-        let dest = downloads.appendingPathComponent(targetFilename.value)
+
+        let target = downloadTarget.value
+        let dest: URL
+        switch target {
+        case .downloads(let filename):
+            let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                ?? FileManager.default.homeDirectoryForCurrentUser
+            dest = downloads.appendingPathComponent(filename)
+        case .staging(let zipURL):
+            dest = zipURL
+        }
+
         let result: Result<URL, Error>
         do {
             try? FileManager.default.removeItem(at: dest)
@@ -190,15 +342,28 @@ extension UpdateChecker: URLSessionDownloadDelegate {
         } catch {
             result = .failure(error)
         }
+
         Task { @MainActor in
             self.downloading = false
             self.downloadProgress = 1.0
             self.downloadTask = nil
-            switch result {
-            case .success(let url):
+            switch (target, result) {
+            case (.downloads, .success(let url)):
+                self.installPhase = .idle
                 self.downloadedFileURL = url
                 NSWorkspace.shared.activateFileViewerSelecting([url])
-            case .failure(let err):
+            case (.staging, .success(let url)):
+                if let context = self.pendingInstall {
+                    self.finishStagedInstall(zipURL: url, context: context)
+                } else {
+                    self.installPhase = .idle
+                }
+            case (_, .failure(let err)):
+                if let pending = self.pendingInstall {
+                    try? FileManager.default.removeItem(at: pending.stagingRoot)
+                    self.pendingInstall = nil
+                }
+                self.installPhase = .idle
                 self.errorMessage = err.localizedDescription
             }
         }
@@ -207,8 +372,14 @@ extension UpdateChecker: URLSessionDownloadDelegate {
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error, (error as NSError).code != NSURLErrorCancelled else { return }
         Task { @MainActor in
+            if let pending = self.pendingInstall {
+                try? FileManager.default.removeItem(at: pending.stagingRoot)
+                self.pendingInstall = nil
+            }
             self.downloading = false
             self.downloadProgress = 0
+            self.downloadTask = nil
+            self.installPhase = .idle
             self.errorMessage = error.localizedDescription
         }
     }

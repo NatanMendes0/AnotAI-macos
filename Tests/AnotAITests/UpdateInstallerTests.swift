@@ -214,4 +214,52 @@ struct UpdateInstallerTests {
         let content = try String(contentsOf: versionFile, encoding: .utf8)
         #expect(content == "v1-intact")
     }
+
+    @Test func installUpdateBlocksWhileRecording() async {
+        await MainActor.run {
+            let checker = UpdateChecker()
+            checker.availableUpdate = UpdateReleaseInfo(
+                currentVersion: "1.7.2",
+                latestVersion: "v1.7.3",
+                releaseName: "AnotAI v1.7.3",
+                releaseNotes: "Notas",
+                htmlURL: "https://example.com",
+                zipURL: "https://example.com/anotAI-v1.7.3.zip",
+                zipName: "anotAI-v1.7.3.zip"
+            )
+            var terminated = false
+            checker.installUpdate(
+                isRecording: true,
+                currentBundleURL: URL(fileURLWithPath: "/Users/natan/Applications/AnotAI.app"),
+                terminateApp: { terminated = true }
+            )
+            #expect(checker.installPhase == .idle)
+            #expect(checker.errorMessage?.localizedCaseInsensitiveContains("gravação") == true)
+            #expect(!terminated)
+        }
+    }
+
+    @Test func installUpdateRejectsNonAppBundle() async {
+        await MainActor.run {
+            let checker = UpdateChecker()
+            checker.availableUpdate = UpdateReleaseInfo(
+                currentVersion: "1.7.2",
+                latestVersion: "v1.7.3",
+                releaseName: "AnotAI v1.7.3",
+                releaseNotes: "Notas",
+                htmlURL: "https://example.com",
+                zipURL: "https://example.com/anotAI-v1.7.3.zip",
+                zipName: "anotAI-v1.7.3.zip"
+            )
+            var terminated = false
+            checker.installUpdate(
+                isRecording: false,
+                currentBundleURL: URL(fileURLWithPath: "/tmp/AnotAI"),
+                terminateApp: { terminated = true }
+            )
+            #expect(checker.installPhase == .idle)
+            #expect(checker.errorMessage != nil)
+            #expect(!terminated)
+        }
+    }
 }
