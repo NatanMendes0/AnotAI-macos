@@ -277,7 +277,7 @@ private struct FloatingRecordingControls: View {
             .help(presentation.notesAreVisible ? "Fechar anotações rápidas" : "Abrir anotações rápidas")
             .accessibilityLabel(presentation.notesAreVisible ? "Fechar anotações rápidas" : "Abrir anotações rápidas")
         }
-        .font(.system(size: 13, weight: .semibold))
+        .font(UIScale.font(size: 13, weight: .semibold, scale: settings.effectiveUIScale))
         .foregroundStyle(CoastalTheme.accent)
         .buttonStyle(.anotaiPlain)
         .disabled(recorder.isChangingCapture)
@@ -286,6 +286,7 @@ private struct FloatingRecordingControls: View {
         .background(CoastalTheme.surface, in: Capsule())
         .overlay(Capsule().strokeBorder(CoastalTheme.border))
         .preferredColorScheme(settings.themeMode.colorScheme)
+        .environment(\.uiScale, settings.effectiveUIScale)
     }
 }
 
@@ -301,16 +302,19 @@ private struct FloatingRecordingNotes: View {
             HStack(spacing: 8) {
                 RecordingDragHandle().frame(width: 12, height: 32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Anotações rápidas").font(.system(size: 13, weight: .semibold))
+                    Text("Anotações rápidas").anotaiFont(size: 13, weight: .semibold)
                     Text(store.meeting(meetingID)?.title ?? "Reunião em andamento")
-                        .font(.system(size: 11))
+                        .anotaiFont(size: 11)
                         .foregroundStyle(CoastalTheme.secondaryText)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Button(action: onClose) {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
-                        .frame(width: 28, height: 28)
+                    Image(systemName: "xmark").anotaiFont(size: 11, weight: .semibold)
+                        .frame(
+                            width: UIScale.dimension(28, scale: settings.effectiveUIScale, min: 24, max: 40),
+                            height: UIScale.dimension(28, scale: settings.effectiveUIScale, min: 24, max: 40)
+                        )
                 }
                 .buttonStyle(.anotaiPlain)
                 .help("Fechar anotações rápidas")
@@ -323,7 +327,7 @@ private struct FloatingRecordingNotes: View {
                 .disabled(!store.canWrite || recorder.recordingMeetingID != meetingID)
             Divider()
             Text("Salvo automaticamente na reunião")
-                .font(.system(size: 10.5))
+                .anotaiFont(size: 10.5)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
@@ -334,6 +338,7 @@ private struct FloatingRecordingNotes: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(CoastalTheme.border))
         .preferredColorScheme(settings.themeMode.colorScheme)
+        .environment(\.uiScale, settings.effectiveUIScale)
     }
 }
 

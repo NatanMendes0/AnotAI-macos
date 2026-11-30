@@ -8,6 +8,7 @@ struct AnotAIButtonStyle: ButtonStyle {
     let appearance: Appearance
 
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.uiScale) private var uiScale
 
     func makeBody(configuration: Configuration) -> some View {
         label(configuration)
@@ -24,17 +25,17 @@ struct AnotAIButtonStyle: ButtonStyle {
             configuration.label.foregroundStyle(CoastalTheme.accent)
         case .primary:
             configuration.label
-                .font(.system(size: 13, weight: .semibold))
+                .font(UIScale.font(size: 13, weight: .semibold, scale: uiScale))
                 .foregroundStyle(CoastalTheme.btnInkFg)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.horizontal, UIScale.dimension(14, scale: uiScale, min: 11, max: 24))
+                .padding(.vertical, UIScale.dimension(8, scale: uiScale, min: 6, max: 14))
                 .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
         case .standard:
             configuration.label
                 .font(font)
                 .foregroundStyle(configuration.role == .destructive ? CoastalTheme.danger : CoastalTheme.text)
-                .padding(.horizontal, 9)
-                .padding(.vertical, controlSize == .mini || controlSize == .small ? 3 : 5)
+                .padding(.horizontal, UIScale.dimension(9, scale: uiScale, min: 7, max: 16))
+                .padding(.vertical, UIScale.dimension(controlSize == .mini || controlSize == .small ? 3 : 5, scale: uiScale, min: 2, max: 10))
                 .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 6))
                 .overlay {
                     RoundedRectangle(cornerRadius: 6)
@@ -46,9 +47,9 @@ struct AnotAIButtonStyle: ButtonStyle {
 
     private var font: Font {
         switch controlSize {
-        case .mini: .caption2
-        case .small: .caption
-        default: .callout
+        case .mini: UIScale.font(.caption2, scale: uiScale)
+        case .small: UIScale.font(.caption, scale: uiScale)
+        default: UIScale.font(.callout, scale: uiScale)
         }
     }
 }

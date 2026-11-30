@@ -25,6 +25,7 @@ struct AnotAIApp: App {
         let library = LibraryController(store: store, recorder: recorder)
         let mcp = MCPServerManager(store: store, settings: settings, recorder: recorder)
         let recordingOverlay = RecordingOverlayController(store: store, recorder: recorder, settings: settings)
+        AppDelegate.zoomSettings = settings
         _settings = StateObject(wrappedValue: settings)
         _store = StateObject(wrappedValue: store)
         _recorder = StateObject(wrappedValue: recorder)
@@ -55,6 +56,7 @@ struct AnotAIApp: App {
                 .environmentObject(mcpManager)
                 .buttonStyle(.anotaiStandard)
                 .preferredColorScheme(settings.themeMode.colorScheme)
+                .environment(\.uiScale, settings.effectiveUIScale)
                 .frame(minWidth: 960, minHeight: 620)
                 .background(WindowRegistration())
                 .onAppear {
@@ -98,6 +100,27 @@ struct AnotAIApp: App {
                 .keyboardShortcut(".", modifiers: .command)
                 .disabled(!recorder.isRecording || recorder.isChangingCapture)
             }
+            CommandGroup(after: .toolbar) {
+                Button("Aumentar zoom") {
+                    settings.zoomIn()
+                }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(!settings.canZoomIn)
+
+                Button("Diminuir zoom") {
+                    settings.zoomOut()
+                }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!settings.canZoomOut)
+
+                Button("Tamanho padrão (\(settings.zoomPercentageLabel))") {
+                    settings.resetZoom()
+                }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(settings.isDefaultZoom)
+
+                Divider()
+            }
         }
 
         Window("Configurações — AnotAI", id: "settings") {
@@ -111,6 +134,7 @@ struct AnotAIApp: App {
                 .environmentObject(mcpManager)
                 .buttonStyle(.anotaiStandard)
                 .preferredColorScheme(settings.themeMode.colorScheme)
+                .environment(\.uiScale, settings.effectiveUIScale)
         }
         .windowResizability(.contentSize)
 
@@ -149,14 +173,81 @@ private struct SettingsShortcutButton: View {
     }
 }
 
+enum ZoomShortcutAction: Equatable {
+    case zoomIn
+    case zoomOut
+    case reset
+}
+
+enum ZoomShortcutMatcher {
+    static func action(
+        forCharactersIgnoringModifiers chars: String?,
+        modifiers: NSEvent.ModifierFlags,
+        isNonActivatingPanel: Bool
+    ) -> ZoomShortcutAction? {
+        let relevant = modifiers.intersection([.command, .option, .control, .shift])
+        guard relevant.contains(.command),
+              !relevant.contains(.option),
+              !relevant.contains(.control),
+              let chars else {
+            return nil
+        }
+
+        switch chars {
+        case "=":
+            if !relevant.contains(.shift) || isNonActivatingPanel {
+                return .zoomIn
+            }
+            return nil
+        case "+":
+            return isNonActivatingPanel ? .zoomIn : nil
+        case "-":
+            return (!relevant.contains(.shift) && isNonActivatingPanel) ? .zoomOut : nil
+        case "0":
+            return (!relevant.contains(.shift) && isNonActivatingPanel) ? .reset : nil
+        default:
+            return nil
+        }
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var openMainWindowHandler: (() -> Void)?
     static var openSettingsWindowHandler: (() -> Void)?
+    static weak var zoomSettings: AppSettings?
+    private var zoomEventMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        installZoomMonitorIfNeeded()
+    }
+
+    private func installZoomMonitorIfNeeded() {
+        guard zoomEventMonitor == nil else { return }
+        zoomEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let settings = Self.zoomSettings, event.window != nil else {
+                return event
+            }
+            let isNonActivatingPanel = event.window is RecordingFloatingPanel
+            guard let action = ZoomShortcutMatcher.action(
+                forCharactersIgnoringModifiers: event.charactersIgnoringModifiers,
+                modifiers: event.modifierFlags,
+                isNonActivatingPanel: isNonActivatingPanel
+            ) else {
+                return event
+            }
+            switch action {
+            case .zoomIn:
+                settings.zoomIn()
+            case .zoomOut:
+                settings.zoomOut()
+            case .reset:
+                settings.resetZoom()
+            }
+            return nil
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

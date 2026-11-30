@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import SwiftUI
+import AppKit
 @testable import AnotAI
 
 @Suite(.serialized)
@@ -84,5 +85,18 @@ struct UIScaleTests {
         #expect(UIScale.size(12, scale: .nan) == 12)
         #expect(UIScale.dimension(226, scale: 2.0, min: 210, max: 360) == 360)
         #expect(UIScale.dimension(226, scale: 0.85, min: 210, max: 360) == 210)
+    }
+
+    @Test func zoomShortcutMatcherHandlesEqualsPlusMinusZero() {
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [.command], isNonActivatingPanel: false) == .zoomIn)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "+", modifiers: [.command, .shift], isNonActivatingPanel: false) == nil)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "+", modifiers: [.command, .shift], isNonActivatingPanel: true) == .zoomIn)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [.command], isNonActivatingPanel: true) == .zoomIn)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "-", modifiers: [.command], isNonActivatingPanel: false) == nil)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "-", modifiers: [.command], isNonActivatingPanel: true) == .zoomOut)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "0", modifiers: [.command], isNonActivatingPanel: false) == nil)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "0", modifiers: [.command], isNonActivatingPanel: true) == .reset)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [.command, .option], isNonActivatingPanel: false) == nil)
+        #expect(ZoomShortcutMatcher.action(forCharactersIgnoringModifiers: "=", modifiers: [], isNonActivatingPanel: true) == nil)
     }
 }

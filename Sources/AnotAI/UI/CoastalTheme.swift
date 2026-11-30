@@ -76,11 +76,20 @@ extension View {
     }
 
     func anotaiTab(isSelected: Bool) -> some View {
-        self
-            .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+        modifier(AnotAITabModifier(isSelected: isSelected))
+    }
+}
+
+private struct AnotAITabModifier: ViewModifier {
+    @Environment(\.uiScale) private var uiScale
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .anotaiFont(size: 12.5, weight: isSelected ? .semibold : .medium)
             .foregroundStyle(isSelected ? CoastalTheme.accent : CoastalTheme.secondaryText)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, UIScale.dimension(10, scale: uiScale, min: 8, max: 18))
+            .padding(.vertical, UIScale.dimension(7, scale: uiScale, min: 5, max: 13))
             .background(isSelected ? CoastalTheme.selectionBg : Color.clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
     }
