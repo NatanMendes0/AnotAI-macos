@@ -13,7 +13,7 @@ struct ContentView: View {
 
     @State private var searchText = ""
     @State private var showingAssistant = false
-    @State private var assistantState = GeneralAssistantState()
+    @StateObject private var assistantConversations = AssistantConversationStore()
     @State private var showSetup = false
     @State private var showInspector = true
     @State private var inspectorWidth: CGFloat?
@@ -90,7 +90,7 @@ struct ContentView: View {
 
                     ZStack {
                         if showingAssistant {
-                            AssistantChatView(state: $assistantState)
+                            AssistantChatView(conversations: assistantConversations)
                                 .anotaiPanel()
                                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
                         } else if let id = activeMeetingID {
@@ -152,12 +152,22 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            assistantConversations.openLibrary(store.isAvailable ? store.baseDir : nil)
             if SetupStatus.current(settings: settings).needsRecordingSetup {
                 showSetup = true
             }
             if selectedMeetingID == nil {
                 selectedMeetingID = store.meetings.first?.id
             }
+        }
+        .onChange(of: store.baseDir) { _, _ in
+            assistantConversations.openLibrary(store.isAvailable ? store.baseDir : nil)
+        }
+        .onChange(of: store.isAvailable) { _, available in
+            assistantConversations.openLibrary(available ? store.baseDir : nil)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .flushMeetingNotes)) { _ in
+            assistantConversations.flush()
         }
     }
 
@@ -301,15 +311,7 @@ private struct EmptyHomeState: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Image(systemName: "waveform")
-                    .anotaiFont(size: 24, weight: .semibold)
-                    .foregroundStyle(CoastalTheme.accent)
-                    .frame(
-                        width: UIScale.dimension(44, scale: uiScale, min: 40, max: 72),
-                        height: UIScale.dimension(44, scale: uiScale, min: 40, max: 72)
-                    )
-                    .background(CoastalTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
+                BrandIcon(size: 52)
 
                 Text("Antes de gravar")
                     .anotaiFont(size: 30, weight: .semibold)

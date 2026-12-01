@@ -29,10 +29,7 @@ struct SidebarView: View {
                 searchText = ""
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: "waveform")
-                        .anotaiFont(size: 17)
-                        .foregroundStyle(CoastalTheme.accent)
-                        .accessibilityHidden(true)
+                    BrandIcon(size: 28)
                     Text("AnotAI")
                         .anotaiFont(size: 16, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)

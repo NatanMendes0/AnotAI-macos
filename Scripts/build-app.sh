@@ -44,6 +44,9 @@ cp Support/Info.plist "$APP/Contents/Info.plist"
 if [ -f Support/AppIcon.icns ]; then
   cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
+if [ -f Support/AppIcon.png ]; then
+  cp Support/AppIcon.png "$APP/Contents/Resources/AppIcon.png"
+fi
 
 # Prefer a real local signing identity so Keychain ACLs and TCC permissions
 # (Microphone, Screen & System Audio) survive across rebuilds/updates instead

@@ -166,6 +166,7 @@ enum LibraryMigration {
     private struct Snapshot: Equatable {
         var meetings: [UUID: MeetingFiles] = [:]
         var categories: [UUID: MeetingCategory] = [:]
+        var assistantData: Data?
     }
 
     static func activate(_ destination: LibraryLocation, copying source: LibrarySource?,
@@ -287,6 +288,14 @@ enum LibraryMigration {
                 }
             }
         }
+        let assistant = source.root.appendingPathComponent(AssistantConversationArchive.filename)
+        let assistantPlaceholder = source.root.appendingPathComponent(".\(AssistantConversationArchive.filename).icloud")
+        if fm.fileExists(atPath: assistantPlaceholder.path) { throw LibraryError.needsDownload(assistantPlaceholder.path) }
+        if fm.fileExists(atPath: assistant.path) {
+            _ = try checkedProperties(assistant)
+            _ = try AssistantConversationArchive.read(from: assistant)
+            result.assistantData = try Data(contentsOf: assistant)
+        }
         return result
     }
 
@@ -342,6 +351,20 @@ enum LibraryMigration {
         }
 
         let welcomeMarker = source.root.appendingPathComponent(".welcomed")
+        if let incoming = original.assistantData, incoming != existing.assistantData {
+            let target = stage.root.appendingPathComponent(AssistantConversationArchive.filename)
+            if existing.assistantData != nil {
+                try fm.createDirectory(at: backup, withIntermediateDirectories: true)
+                try fm.copyItem(at: target, to: backup.appendingPathComponent(AssistantConversationArchive.filename))
+                var archive = try JSONDecoder.anotai.decode(AssistantConversationArchive.self, from: incoming)
+                let previous = try AssistantConversationArchive.read(from: target)
+                let incomingIDs = Set(archive.conversations.map(\.id))
+                archive.conversations += previous.conversations.filter { !incomingIDs.contains($0.id) }
+                try JSONEncoder.anotai.encode(archive).write(to: target, options: .atomic)
+            } else {
+                try incoming.write(to: target, options: .atomic)
+            }
+        }
         let stageWelcome = stage.root.appendingPathComponent(".welcomed")
         if fm.fileExists(atPath: welcomeMarker.path), !fm.fileExists(atPath: stageWelcome.path) {
             try Data().write(to: stageWelcome)

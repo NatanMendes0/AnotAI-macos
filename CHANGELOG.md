@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis de cada versão do AnotAI para macOS são documentadas aqui e publicadas automaticamente nas Releases do GitHub.
 
+## v1.7.6
+
+- Respostas do assistente geral e do chat da reunião aparecem com fade e deslocamento suave de 300 ms, respeitando Reduzir Movimento.
+
+- Assistente geral com conversas persistentes, busca, rascunhos individuais e criação de novos assuntos com `⇧⌘N`.
+- Chat com largura de leitura limitada, respostas copiáveis, cancelamento e recuperação de falhas. Tabelas e código não alargam a conversa.
+- Histórico acompanha a migração da biblioteca, preservando versões em conflito nos backups.
+- Novo ícone de notas gerado com Icon Design e ImageGen, integrado ao app, à barra lateral e à tela inicial.
+- Janela de permissões com altura definida, conteúdo rolável e botão Concluir sempre visível.
+- `make install` verifica a cópia antes de substituir o aplicativo instalado e remove o bundle temporário, mantendo uma única instalação.
+
 ## v1.7.0
 
 ### Português

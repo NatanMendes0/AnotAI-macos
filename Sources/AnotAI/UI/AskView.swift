@@ -108,6 +108,7 @@ struct AskView: View {
 
                     ForEach(messages) { message in
                         ChatBubble(role: message.role, text: message.text)
+                            .transition(reduceMotion || message.role != "assistant" ? .identity : WorkspaceMotion.assistantReplyTransition)
                     }
 
                     if chat.thinking {
@@ -129,6 +130,7 @@ struct AskView: View {
                     Color.clear.frame(height: 1).id(endOfConversation)
                 }
                 .padding(14)
+                .animation(reduceMotion || !isActive ? nil : WorkspaceMotion.assistantReply, value: messages.last?.id)
             }
             .defaultScrollAnchor(messages.isEmpty ? .top : .bottom)
             .onChange(of: messages.last?.id) { _, _ in

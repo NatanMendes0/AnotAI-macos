@@ -2,6 +2,11 @@ import SwiftUI
 import AppKit
 
 enum WorkspaceMotion {
+    static let assistantReply = Animation.easeOut(duration: 0.3)
+    static let assistantReplyTransition = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .offset(y: 8)),
+        removal: .opacity
+    )
     static let content = Animation.easeInOut(duration: 0.17)
     static let panel = Animation.easeInOut(duration: 0.26)
     static let minutesReveal = Animation.easeOut(duration: 0.30)

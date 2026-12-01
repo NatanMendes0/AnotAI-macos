@@ -1,6 +1,6 @@
 import Foundation
 
-struct AssistantMessage: Identifiable, Equatable {
+struct AssistantMessage: Identifiable, Equatable, Codable {
     var id: UUID = UUID()
     let role: String // "user" | "assistant"
     let text: String
@@ -68,6 +68,7 @@ final class MCPAssistant {
         var lastError: Error = EnhanceError.notConfigured
 
         for provider in candidates {
+            try Task.checkCancellation()
             do {
                 return try await runAgent(
                     provider: provider,
@@ -78,6 +79,7 @@ final class MCPAssistant {
                     onToolActivity: onToolActivity
                 )
             } catch {
+                try Task.checkCancellation()
                 lastError = error
             }
         }
@@ -203,6 +205,7 @@ final class MCPAssistant {
         var toolsUsed: [String] = []
 
         for step in 0..<Self.maxSteps {
+            try Task.checkCancellation()
             var body: [String: Any] = [
                 "model": model,
                 "stream": false,
@@ -294,6 +297,7 @@ final class MCPAssistant {
         var toolsUsed: [String] = []
 
         for step in 0..<Self.maxSteps {
+            try Task.checkCancellation()
             var body: [String: Any] = [
                 "systemInstruction": ["parts": [["text": activeSystem]]],
                 "contents": contents,
@@ -378,6 +382,7 @@ final class MCPAssistant {
         var toolsUsed: [String] = []
 
         for _ in 0..<Self.maxSteps {
+            try Task.checkCancellation()
             let body: [String: Any] = [
                 "model": model,
                 "max_tokens": 2048,
@@ -405,6 +410,7 @@ final class MCPAssistant {
                 messages.append(rawAssistantMsg)
                 var toolResults: [[String: Any]] = []
                 for call in calls {
+                    try Task.checkCancellation()
                     recordTool(call.name, into: &toolsUsed, notify: onToolActivity)
                     let (text, isErr) = await mcpService.invokeTool(name: call.name, arguments: call.arguments)
                     toolResults.append([
@@ -459,6 +465,7 @@ final class MCPAssistant {
         var toolsUsed: [String] = []
 
         for step in 0..<Self.maxSteps {
+            try Task.checkCancellation()
             var body: [String: Any] = [
                 "model": chosenModel,
                 "messages": messages,
@@ -530,6 +537,7 @@ final class MCPAssistant {
     }
 
     private func executeMCPTool(name: String, arguments: [String: Any]) async -> String {
+        guard !Task.isCancelled else { return "Consulta interrompida." }
         let (text, isError) = await mcpService.invokeTool(name: name, arguments: arguments)
         let clipped = Self.truncateToolOutput(text)
         return isError ? "ERRO ao executar \(name): \(clipped)" : clipped

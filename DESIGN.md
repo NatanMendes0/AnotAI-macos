@@ -63,6 +63,12 @@ O protótipo usa uma reunião fictícia e simula o caminho da configuração ao 
 
 ## Ícone
 
-A onda branca termina em azul `#164194` sobre fundo preto. A forma veio dos conceitos criados com Icon Design e ImageGen e foi redesenhada em vetor. [Favicon SVG](Support/favicon.svg) · [Fonte do ícone macOS](Support/AppIcon.svg) · [Ícone empacotado](Support/AppIcon.icns)
+O ícone mostra duas notas sobrepostas, com linhas e uma marca de conclusão, sobre azul da marca `#164194`. A arte raster foi gerada com Icon Design e ImageGen após comparar três direções em 16, 32 e 64 px. O mesmo recurso aparece no Dock/Finder, junto ao nome AnotAI na barra lateral e na tela inicial.
 
-Use `make icon` para regenerar o ICNS após alterações no SVG do macOS. Ao revisar a marca, confira sua silhueta a 16 e 32 px sobre fundos claros e escuros.
+[Conceitos e prompts](Support/IconExploration/prompts.txt) · [Comparação](Support/IconExploration/comparison.png) · [Documento nativo](Support/IconExploration/AnotAI.icon) · [Exportação revisada](Support/AppIcon.png) · [Ícone empacotado](Support/AppIcon.icns)
+
+O documento do Icon Composer contém uma camada raster achatada, com os efeitos de vidro da camada desativados. As notas internas não são camadas editáveis independentes. O PNG foi exportado pela interface em **macOS pre-Tahoe**, com a máscara e a margem nativas. Use `make icon` para regenerar o ICNS desse PNG; não acrescente outra máscara ou margem. O ICNS é estático e não contém variantes dinâmicas de aparência. O custo não foi informado pela ferramenta de geração.
+
+## Assistente geral
+
+O histórico fica em uma lateral própria quando há espaço e em um popover nas janelas menores. Cada conversa mantém mensagens, título e rascunho. **Nova conversa** usa `⇧⌘N`; `⌘N` continua criando uma reunião. A área de leitura limita a largura do texto, mantém o campo de mensagem no rodapé e posiciona respostas longas pelo início. Tabelas e blocos de código têm rolagem horizontal própria. Detalhes das ferramentas ficam recolhidos abaixo da resposta.

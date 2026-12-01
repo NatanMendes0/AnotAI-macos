@@ -36,9 +36,11 @@ func buildIcon() throws {
     let support = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Support", isDirectory: true)
-    let source = support.appendingPathComponent("AppIcon.svg")
+    // Reviewed macOS pre-Tahoe export from Icon Composer. Its native mask and
+    // Dock margin are already included; do not add another mask or padding.
+    let source = support.appendingPathComponent("AppIcon.png")
     guard let image = NSImage(contentsOf: source), image.size == NSSize(width: 1024, height: 1024) else {
-        throw IconBuildError(message: "Expected a 1024 × 1024 SVG at \(source.path).")
+        throw IconBuildError(message: "Expected a 1024 × 1024 PNG at \(source.path).")
     }
 
     let work = fm.temporaryDirectory.appendingPathComponent("anotai-icon-\(UUID().uuidString)", isDirectory: true)

@@ -170,11 +170,28 @@ cd AnotAI-macos
 make install # compila em release e instala em ~/Applications/AnotAI.app
 ```
 
+`make app` cria `build/AnotAI.app` para teste. `make install` valida e instala o app
+em `~/Applications/AnotAI.app` e remove o bundle temporário de `build`, mantendo
+uma única cópia instalada. A versão anterior é restaurada se a troca falhar.
+Encerre o app antes de executar `make install`.
+
 Outros alvos úteis do `Makefile`:
 - `make run` — compila e abre `build/AnotAI.app`
-- `make test` (`swift test`) — executa a suíte de testes (**75 testes em 18 suítes**)
+- `make test` (`swift test`) — executa a suíte de testes (**97 testes em 22 suítes**)
 - `make icon` — gera `Support/AppIcon.icns`
 - `make clean` — limpa `.build` e `build`
+
+### Assistente geral com histórico de conversas
+
+Em **Assistente IA**, use **Nova conversa** (`⇧⌘N`) para iniciar outro assunto.
+O histórico permite buscar títulos e mensagens, retomar conversas e manter um
+rascunho em cada uma. O menu **⋯** de cada conversa oferece renomear e excluir.
+Em janelas menores, o botão **Histórico de conversas** abre a lista.
+
+As conversas são salvas em `assistant-conversations.json`, na raiz da biblioteca,
+e acompanham a migração da pasta de gravações. Respostas em andamento permanecem
+na conversa que as iniciou. É possível interromper uma resposta e tentar novamente
+após uma falha, sem duplicar a pergunta no histórico.
 
 ---
 

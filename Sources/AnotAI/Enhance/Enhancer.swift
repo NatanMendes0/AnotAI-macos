@@ -498,6 +498,7 @@ final class Enhancer {
 
         var lastError: Error = EnhanceError.notConfigured
         for key in ordered {
+            try Task.checkCancellation()
             do {
                 let res = try await block(key)
                 KeyRotator.shared.markSuccess(pool: pool, key: key, allKeys: keys)
@@ -510,6 +511,7 @@ final class Enhancer {
                 }
                 lastError = err
             } catch {
+                try Task.checkCancellation()
                 KeyRotator.shared.markFailure(pool: pool, key: key, statusCode: 0)
                 lastError = error
             }

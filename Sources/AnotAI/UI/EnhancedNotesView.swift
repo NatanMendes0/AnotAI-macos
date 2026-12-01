@@ -103,8 +103,9 @@ struct EnhancedNotesView: View {
 /// Dependency-free Markdown renderer with headings, lists, checkboxes, quotes, and tables.
 struct MarkdownView: View {
     let markdown: String
+    @Environment(\.uiScale) private var uiScale
 
-    private enum Block: Identifiable {
+    enum Block: Equatable {
         case heading(Int, String)
         case bullet(String, checked: Bool?)
         case numbered(Int, String)
@@ -112,28 +113,44 @@ struct MarkdownView: View {
         case table([[String]])
         case rule
         case paragraph(String)
-
-        var id: UUID { UUID() }
+        case code(String, language: String)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(parse()) { block in
+            ForEach(Array(Self.parse(markdown).enumerated()), id: \.offset) { _, block in
                 render(block)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(CoastalTheme.bodyText)
         .textSelection(.enabled)
     }
 
-    private func parse() -> [Block] {
+    static func parse(_ markdown: String) -> [Block] {
         var blocks: [Block] = []
-        let rawLines = markdown.components(separatedBy: "\n")
+        let rawLines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var idx = 0
         while idx < rawLines.count {
             let line = rawLines[idx].trimmingCharacters(in: .whitespaces)
             idx += 1
             if line.isEmpty { continue }
+
+            if line.hasPrefix("```") || line.hasPrefix("~~~") {
+                let fence = String(line.prefix(3))
+                let language = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                var code: [String] = []
+                while idx < rawLines.count {
+                    let next = rawLines[idx]
+                    idx += 1
+                    if next.trimmingCharacters(in: .whitespaces).hasPrefix(fence) { break }
+                    code.append(next)
+                }
+                blocks.append(.code(code.joined(separator: "\n"), language: language))
+                continue
+            }
 
             // Markdown table detection
             if line.hasPrefix("|") && line.hasSuffix("|") {
@@ -182,13 +199,13 @@ struct MarkdownView: View {
         return blocks
     }
 
-    private func parseTableRow(_ line: String) -> [String] {
+    private static func parseTableRow(_ line: String) -> [String] {
         let inner = line.dropFirst().dropLast()
         return inner.split(separator: "|", omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    private func isSeparatorRow(_ line: String) -> Bool {
+    private static func isSeparatorRow(_ line: String) -> Bool {
         let cleaned = line.replacingOccurrences(of: "|", with: "")
             .replacingOccurrences(of: "-", with: "")
             .replacingOccurrences(of: ":", with: "")
@@ -196,7 +213,7 @@ struct MarkdownView: View {
         return cleaned.isEmpty
     }
 
-    private func localizedHeading(_ text: String) -> String {
+    private static func localizedHeading(_ text: String) -> String {
         switch text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
         case "TL;DR", "TLDR": return "Resumo"
         default: return text
@@ -236,16 +253,18 @@ struct MarkdownView: View {
             .anotaiTextStyle(.body)
             .padding(.leading, 4)
         case .quote(let text):
-            HStack(spacing: 10) {
+            styled(text)
+                .foregroundStyle(CoastalTheme.secondaryText)
+                .italic()
+                .anotaiTextStyle(.body)
+                .padding(.leading, 13)
+                .overlay(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(CoastalTheme.accent.opacity(0.6))
                     .frame(width: 3)
-                styled(text)
-                    .foregroundStyle(CoastalTheme.secondaryText)
-                    .italic()
-            }
-            .anotaiTextStyle(.body)
+                }
         case .table(let rows):
+            ScrollView(.horizontal) {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { rIdx, row in
                     HStack(alignment: .top, spacing: 0) {
@@ -253,12 +272,15 @@ struct MarkdownView: View {
                             styled(cell)
                                 .anotaiFont(size: 12.5, weight: rIdx == 0 ? .semibold : .regular)
                                 .foregroundStyle(rIdx == 0 ? CoastalTheme.text : CoastalTheme.bodyText)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: 155 * min(uiScale, 1.5), alignment: .leading)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 7)
-                            if cIdx < row.count - 1 {
-                                Rectangle().fill(CoastalTheme.separator).frame(width: 1)
-                            }
+                                .overlay(alignment: .trailing) {
+                                    if cIdx < row.count - 1 {
+                                        Rectangle().fill(CoastalTheme.separator).frame(width: 1)
+                                    }
+                                }
                         }
                     }
                     .background(rIdx == 0 ? CoastalTheme.surfaceSoft : CoastalTheme.surface)
@@ -269,11 +291,25 @@ struct MarkdownView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(CoastalTheme.separator, lineWidth: 1))
+            }
+            .accessibilityLabel("Tabela; role horizontalmente para ver todas as colunas")
         case .rule:
             Divider()
         case .paragraph(let text):
             styled(text)
                 .anotaiTextStyle(.body)
+        case .code(let code, let language):
+            VStack(alignment: .leading, spacing: 8) {
+                if !language.isEmpty {
+                    Text(language).anotaiFont(size: 10.5, weight: .medium).foregroundStyle(CoastalTheme.secondaryText)
+                }
+                ScrollView(.horizontal) {
+                    Text(code).font(.system(size: 12 * uiScale, design: .monospaced))
+                        .fixedSize(horizontal: true, vertical: true).padding(.bottom, 2)
+                }
+            }
+            .padding(12)
+            .background(CoastalTheme.surfaceSoft, in: RoundedRectangle(cornerRadius: 8))
         }
     }
 
