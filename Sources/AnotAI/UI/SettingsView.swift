@@ -121,7 +121,7 @@ struct SettingsView: View {
 
                 Spacer(minLength: 4)
 
-                Text("AnotAI v\(AppVersion.current)")
+                Text("anotAI v\(AppVersion.current)")
                     .anotaiTextStyle(.caption2)
                     .foregroundStyle(CoastalTheme.faintText)
                     .padding(.horizontal, 10)
@@ -289,7 +289,7 @@ private struct GeneralSettingsTab: View {
 
         HStack {
             Spacer()
-            Button("Encerrar AnotAI completamente") {
+            Button("Encerrar anotAI completamente") {
                 NSApp.terminate(nil)
             }
             .foregroundStyle(CoastalTheme.danger)
@@ -1366,7 +1366,7 @@ private struct UpdatesSettingsTab: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("AnotAI para macOS")
+                    Text("anotAI para macOS")
                         .anotaiFont(size: 14, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Text("Versão instalada: v\(AppVersion.current)")

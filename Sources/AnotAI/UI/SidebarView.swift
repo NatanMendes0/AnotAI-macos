@@ -30,7 +30,7 @@ struct SidebarView: View {
             } label: {
                 HStack(spacing: 7) {
                     BrandIcon(size: 28)
-                    Text("AnotAI")
+                    Text("anotAI")
                         .anotaiFont(size: 16, weight: .semibold)
                         .foregroundStyle(CoastalTheme.text)
                     Spacer()
@@ -40,7 +40,7 @@ struct SidebarView: View {
             }
             .buttonStyle(.anotaiPlain)
             .help("Ir para a tela inicial")
-            .accessibilityLabel("AnotAI — Tela inicial")
+            .accessibilityLabel("anotAI — Tela inicial")
 
             // Primary action button + extra modes menu
             HStack(spacing: 6) {
@@ -281,7 +281,7 @@ struct SidebarView: View {
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
                     }
                     .buttonStyle(.anotaiPlain)
-                    .help("Encerrar o AnotAI completamente")
+                    .help("Encerrar o anotAI completamente")
                 }
             }
             .padding(10)

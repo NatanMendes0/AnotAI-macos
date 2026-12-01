@@ -68,7 +68,7 @@ final class RecordingOverlayController: NSObject, ObservableObject, NSWindowDele
             height: FloatingRecordingLayout.controlsSize.height
         )
         let panel = RecordingFloatingPanel(frame: frame, acceptsKeyboard: false)
-        panel.title = "Controle de gravação — AnotAI"
+        panel.title = "Controle de gravação — anotAI"
         panel.identifier = NSUserInterfaceItemIdentifier("recording-controls")
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         panel.delegate = self
@@ -100,7 +100,7 @@ final class RecordingOverlayController: NSObject, ObservableObject, NSWindowDele
             panel = RecordingFloatingPanel(
                 frame: CGRect(origin: .zero, size: FloatingRecordingLayout.notesSize), acceptsKeyboard: true
             )
-            panel.title = "Anotações rápidas — AnotAI"
+            panel.title = "Anotações rápidas — anotAI"
             panel.identifier = NSUserInterfaceItemIdentifier("recording-quick-notes")
             panel.contentMinSize = NSSize(width: 280, height: 180)
             panel.delegate = self

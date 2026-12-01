@@ -36,7 +36,7 @@ struct AnotAIApp: App {
     }
 
     var body: some Scene {
-        Window("AnotAI v\(AppVersion.current)", id: "main") {
+        Window("anotAI v\(AppVersion.current)", id: "main") {
             Group {
                 if library.needsOnboarding {
                     WelcomeFlowView()
@@ -123,7 +123,7 @@ struct AnotAIApp: App {
             }
         }
 
-        Window("Configurações — AnotAI", id: "settings") {
+        Window("Configurações — anotAI", id: "settings") {
             SettingsView()
                 .environmentObject(settings)
                 .environmentObject(store)
@@ -254,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         NSApp.activate(ignoringOtherApps: true)
         let hasMainVisible = NSApp.windows.contains {
-            $0.isVisible && $0.title.hasPrefix("AnotAI")
+            $0.isVisible && $0.title.hasPrefix("anotAI")
         }
         if !flag || !hasMainVisible {
             Self.openMainWindowHandler?()
@@ -301,7 +301,7 @@ struct MenuBarMenu: View {
             .disabled(!store.canWrite || recorder.isChangingCapture)
         }
         Divider()
-        Button("Abrir AnotAI") {
+        Button("Abrir anotAI") {
             NSApp.activate(ignoringOtherApps: true)
             openWindow(id: "main")
         }
@@ -310,7 +310,7 @@ struct MenuBarMenu: View {
             openWindow(id: "settings")
         }
         Divider()
-        Button("Encerrar AnotAI") {
+        Button("Encerrar anotAI") {
             NSApp.terminate(nil)
         }
     }

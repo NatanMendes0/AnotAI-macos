@@ -341,7 +341,7 @@ private struct AssistantMessageRow: View {
         VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 8) {
             HStack(spacing: 7) {
                 if message.role == "user" { Spacer(minLength: 0) }
-                Text(message.role == "user" ? "Você" : "AnotAI").anotaiFont(size: 11.5, weight: .semibold)
+                Text(message.role == "user" ? "Você" : "anotAI").anotaiFont(size: 11.5, weight: .semibold)
                     .foregroundStyle(CoastalTheme.secondaryText)
                 Text(message.date, format: .dateTime.hour().minute()).anotaiFont(size: 10.5).foregroundStyle(CoastalTheme.faintText)
                 if message.role != "user" { Spacer(minLength: 0) }
