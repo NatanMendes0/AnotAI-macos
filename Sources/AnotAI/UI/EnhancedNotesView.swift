@@ -10,6 +10,7 @@ struct EnhancedNotesView: View {
     let enhancing: Bool
     let onEnhance: () -> Void
     var onSwitchToMinutesPrompt: (() -> Void)?
+    let onCopy: (String) -> Void
 
     private var meeting: Meeting? { store.meeting(meetingID) }
 
@@ -37,16 +38,28 @@ struct EnhancedNotesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transition(.opacity)
         } else if let md = markdown {
-            ScrollView {
-                MarkdownView(markdown: md
-                    .replacingOccurrences(of: "TL;DR:", with: "## Resumo\n")
-                    .replacingOccurrences(of: "TL;DR", with: "Resumo")
-                    .replacingOccurrences(of: "TLDR", with: "Resumo"))
-                    .padding(22)
-                    .frame(maxWidth: UIScale.dimension(780, scale: uiScale, min: 700, max: 1100), alignment: .leading)
-                    .frame(maxWidth: .infinity)
+            let summary = md
+                .replacingOccurrences(of: "TL;DR:", with: "## Resumo\n")
+                .replacingOccurrences(of: "TL;DR", with: "Resumo")
+                .replacingOccurrences(of: "TLDR", with: "Resumo")
+            VStack(spacing: 0) {
+                MeetingCopyAction(
+                    instruction: "Copie o resumo em Markdown para compartilhar ou colar em outro aplicativo.",
+                    title: "Copiar resumo",
+                    copyHelp: "Copia o resumo em Markdown"
+                ) {
+                    onCopy(summary)
+                }
+
+                ScrollView {
+                    MarkdownView(markdown: summary)
+                        .padding([.horizontal, .bottom], 22)
+                        .padding(.top, 14)
+                        .frame(maxWidth: UIScale.dimension(780, scale: uiScale, min: 700, max: 1100), alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                }
+                .id(md)
             }
-            .id(md)
             .transition(WorkspaceMotion.minutesTransition)
         } else {
             VStack(spacing: 12) {
@@ -72,13 +85,8 @@ struct EnhancedNotesView: View {
                         }
                     } label: {
                         Label(settings.hasAIConfigured ? "Aprimorar com IA" : "Configurar IA", systemImage: "sparkles")
-                            .anotaiFont(size: 13, weight: .semibold)
-                            .foregroundStyle(CoastalTheme.btnInkFg)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
                     }
-                    .buttonStyle(.anotaiPlain)
+                    .buttonStyle(.anotaiPrimary)
                     .disabled(settings.hasAIConfigured && !(meeting?.hasTranscript ?? false) && (meeting?.notesMD.isEmpty ?? true))
 
                     if let onSwitchToMinutesPrompt {

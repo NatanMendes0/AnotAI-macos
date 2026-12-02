@@ -23,6 +23,8 @@ final class RecordingSession {
     private let sampleRate = 16000
     private let minChunkSeconds: Double
     private let maxChunkSeconds: Double
+    private let chunkNamespace = UUID()
+    let initialDuration: Double
 
     private var micChunk: [Int16] = []
     private var sysChunk: [Int16] = []
@@ -42,16 +44,29 @@ final class RecordingSession {
     var micFileURL: URL { folder.appendingPathComponent("mic.wav") }
     var systemFileURL: URL { folder.appendingPathComponent("system.wav") }
 
-    init(meetingID: UUID, folder: URL, chunkSeconds: Double, captureSystem: Bool) throws {
+    init(meetingID: UUID, folder: URL, chunkSeconds: Double, captureSystem: Bool, previousDuration: Double = 0) throws {
         self.meetingID = meetingID
         self.folder = folder
         self.minChunkSeconds = max(10, min(480, chunkSeconds))
         self.maxChunkSeconds = min(540, self.minChunkSeconds + 15)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        micWriter = try WavWriter(url: micFileURL, sampleRate: sampleRate)
-        if captureSystem {
-            sysWriter = try WavWriter(url: systemFileURL, sampleRate: sampleRate)
-        }
+        let micURL = folder.appendingPathComponent("mic.wav")
+        let sysURL = folder.appendingPathComponent("system.wav")
+        let mic = try WavWriter(url: micURL, sampleRate: sampleRate, preserveExisting: true)
+        let sys = captureSystem || FileManager.default.fileExists(atPath: sysURL.path)
+            ? try WavWriter(url: sysURL, sampleRate: sampleRate, preserveExisting: true) : nil
+        let previousSamples = (previousDuration * Double(sampleRate)).rounded(.up)
+        guard previousSamples.isFinite, previousSamples >= 0,
+              previousSamples <= Double((UInt32.max - 36) / 2)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let startSample = max(Int(previousSamples), mic.sampleCount, sys?.sampleCount ?? 0)
+        initialDuration = Double(startSample) / Double(sampleRate)
+        micWriter = mic
+        sysWriter = captureSystem ? sys : nil
+        micTotalSamples = startSample
+        sysTotalSamples = startSample
+        micFlushedSamples = startSample
+        sysFlushedSamples = startSample
     }
 
     func acceptSamples(from captureID: UUID) {
@@ -74,7 +89,10 @@ final class RecordingSession {
     // The ID keeps late callbacks from a previous device stream out of a resumed recording.
     func appendMic(_ samples: [Int16], captureID: UUID) {
         queue.async { [self] in
-            guard self.captureID == captureID else { return }
+            guard self.captureID == captureID, !samples.isEmpty else { return }
+            if let micWriter, micWriter.sampleCount < micTotalSamples {
+                micWriter.pad(toSampleCount: micTotalSamples)
+            }
             micChunk.append(contentsOf: samples)
             micTotalSamples += samples.count
             micWriter?.append(samples)
@@ -85,7 +103,10 @@ final class RecordingSession {
 
     func appendSystem(_ samples: [Int16], captureID: UUID) {
         queue.async { [self] in
-            guard self.captureID == captureID else { return }
+            guard self.captureID == captureID, !samples.isEmpty else { return }
+            if let sysWriter, sysWriter.sampleCount < sysTotalSamples {
+                sysWriter.pad(toSampleCount: sysTotalSamples)
+            }
             sysChunk.append(contentsOf: samples)
             sysTotalSamples += samples.count
             sysWriter?.append(samples)
@@ -129,14 +150,14 @@ final class RecordingSession {
         // A stream with no real signal in this chunk is skipped entirely —
         // that avoids Whisper hallucinating text on silence.
         if AudioMath.hasSpeech(micChunk, sampleRate: sampleRate) {
-            let url = tmpDir.appendingPathComponent("\(meetingID.uuidString)-\(chunkIndex)-mic.wav")
+            let url = tmpDir.appendingPathComponent("\(chunkNamespace.uuidString)-\(chunkIndex)-mic.wav")
             if (try? WavWriter.write(samples: micChunk, to: url, sampleRate: sampleRate)) != nil {
                 job.micURL = url
                 job.micStart = Double(micFlushedSamples) / Double(sampleRate)
             }
         }
         if AudioMath.hasSpeech(sysChunk, sampleRate: sampleRate) {
-            let url = tmpDir.appendingPathComponent("\(meetingID.uuidString)-\(chunkIndex)-sys.wav")
+            let url = tmpDir.appendingPathComponent("\(chunkNamespace.uuidString)-\(chunkIndex)-sys.wav")
             if (try? WavWriter.write(samples: sysChunk, to: url, sampleRate: sampleRate)) != nil {
                 job.sysURL = url
                 job.sysStart = Double(sysFlushedSamples) / Double(sampleRate)

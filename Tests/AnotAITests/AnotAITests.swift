@@ -48,6 +48,59 @@ import AVFoundation
 
 @Suite struct RecordingSessionTests {
     @Test(arguments: [false, true])
+    func finalizedMeetingKeepsAudioAndContinuesTranscriptTimestamps(previouslyCapturedSystem: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("anotai-continuation-test-\(UUID().uuidString)")
+        let meetingID = UUID()
+        var jobs: [TranscriptionJob] = []
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            for job in jobs {
+                for url in [job.micURL, job.sysURL].compactMap({ $0 }) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+
+        let first = try RecordingSession(meetingID: meetingID, folder: folder,
+                                         chunkSeconds: 20, captureSystem: previouslyCapturedSystem)
+        first.onChunk = { jobs.append($0) }
+        let firstCapture = UUID()
+        let oldMic = [Int16](repeating: 500, count: 16_000)
+        let oldSystem = previouslyCapturedSystem ? [Int16](repeating: 750, count: 8_000) : []
+        first.acceptSamples(from: firstCapture)
+        first.appendMic(oldMic, captureID: firstCapture)
+        first.appendSystem(oldSystem, captureID: firstCapture)
+        let duration = first.finish()
+        #expect(duration == 1)
+
+        let resumed = try RecordingSession(meetingID: meetingID, folder: folder,
+                                           chunkSeconds: 20, captureSystem: true, previousDuration: duration + 0.5)
+        resumed.onChunk = { jobs.append($0) }
+        let newCapture = UUID()
+        let newMic = [Int16](repeating: 1000, count: 16_000)
+        let newSystem = [Int16](repeating: 1500, count: 16_000)
+        resumed.acceptSamples(from: newCapture)
+        resumed.appendMic(newMic, captureID: newCapture)
+        resumed.appendSystem(newSystem, captureID: newCapture)
+
+        #expect(resumed.finish() == 2.5)
+        try #require(jobs.count == 2)
+        #expect(jobs[1].meetingID == meetingID)
+        #expect(jobs[0].micURL != jobs[1].micURL)
+        #expect(jobs[1].micStart == 1.5)
+        #expect(jobs[1].sysStart == 1.5)
+
+        for (url, old, new) in [(resumed.micFileURL, oldMic, newMic), (resumed.systemFileURL, oldSystem, newSystem)] {
+            let wav = try Data(contentsOf: url)
+            let expected = old + [Int16](repeating: 0, count: 24_000 - old.count) + new
+            #expect(wav.prefix(44) == WavWriter.header(sampleRate: 16_000, dataBytes: UInt32(expected.count * 2)))
+            let payload = wav.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+            #expect(payload == expected)
+        }
+    }
+
+    @Test(arguments: [false, true])
     func pauseKeepsOnlyAudioFromActiveCapture(resume: Bool) throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("anotai-recording-test-\(UUID().uuidString)")

@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis de cada versão do AnotAI para macOS são documentadas aqui e publicadas automaticamente nas Releases do GitHub.
 
+## v1.7.8
+
+- Na aba **Resumo por IA**, copie o resumo em Markdown. Nas duas abas de IA, uma linha separa a ação de cópia do conteúdo.
+- **Exportar** abre diretamente a janela para salvar a reunião completa em Markdown.
+- **Retomar gravação** continua uma reunião finalizada, preservando o áudio anterior e a sequência dos tempos na transcrição.
+- A barra flutuante e o painel de anotações rápidas somem quando uma janela do anotAI recebe foco.
+- Os botões de gravação e das abas de IA têm altura, tipografia e espaçamento consistentes.
+
 ## v1.7.6
 
 - Respostas do assistente geral e do chat da reunião aparecem com fade e deslocamento suave de 300 ms, respeitando Reduzir Movimento.

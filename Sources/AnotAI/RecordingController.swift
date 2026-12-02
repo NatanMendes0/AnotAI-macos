@@ -24,10 +24,12 @@ final class RecordingController: ObservableObject {
     @Published var micWarning: String?
     /// Meeting currently running AI enhancement (manual or auto on stop).
     @Published var enhancingMeetingID: UUID?
+    @Published private var retranscribingMeetingIDs: Set<UUID> = []
     /// Immediate toast banner message for UI feedback.
     @Published var toastMessage: String?
 
     private var toastTask: Task<Void, Never>?
+    private var autoEnhanceTasks: [UUID: Task<Void, Never>] = [:]
     private let transcriptionWork = DispatchGroup()
 
     let store: MeetingStore
@@ -93,6 +95,11 @@ final class RecordingController: ObservableObject {
 
     // MARK: - Recording controls
 
+    func canResumeMeeting(_ id: UUID) -> Bool {
+        store.canWrite && !isRecording && !isChangingCapture
+            && enhancingMeetingID != id && !retranscribingMeetingIDs.contains(id)
+    }
+
     /// Creates a meeting and starts recording into it.
     @discardableResult
     func startNewMeeting(captureSystemAudio: Bool? = nil, categoryID: UUID? = nil) async -> UUID? {
@@ -103,7 +110,8 @@ final class RecordingController: ObservableObject {
     }
 
     func start(meetingID: UUID, captureSystemAudio: Bool? = nil) async {
-        guard !isRecording, !isChangingCapture, checkStorage(), let meeting = store.meeting(meetingID) else { return }
+        guard !isRecording, !isChangingCapture, enhancingMeetingID != meetingID,
+              !retranscribingMeetingIDs.contains(meetingID), checkStorage(), store.meeting(meetingID) != nil else { return }
         isChangingCapture = true
         defer { isChangingCapture = false }
 
@@ -124,16 +132,19 @@ final class RecordingController: ObservableObject {
             lastError = "O acesso ao microfone é necessário para gravar. Ative-o em Ajustes do Sistema → Privacidade e Segurança → Microfone."
             return
         }
+        guard let meeting = store.meeting(meetingID) else { return }
 
         self.captureSystemAudio = captureSystemAudio ?? settings.captureSystemAudio
         let folder = store.folder(for: meeting)
+        let previousDuration = max(meeting.durationSeconds, meeting.transcript.map(\.end).max() ?? 0)
 
         do {
             let session = try RecordingSession(
                 meetingID: meeting.id,
                 folder: folder,
                 chunkSeconds: settings.effectiveChunkSeconds,
-                captureSystem: self.captureSystemAudio
+                captureSystem: self.captureSystemAudio,
+                previousDuration: previousDuration
             )
             let pipeline = self.pipeline!
             let work = transcriptionWork
@@ -156,11 +167,17 @@ final class RecordingController: ObservableObject {
             let captureID = UUID()
             session.acceptSamples(from: captureID)
             try await startCapture(in: session, captureID: captureID)
-            state = .recording(meetingID: meeting.id, started: Date())
+            guard store.meeting(meetingID) != nil else {
+                await stopCapture()
+                self.session = nil
+                return
+            }
+            autoEnhanceTasks.removeValue(forKey: meetingID)?.cancel()
+            state = .recording(meetingID: meeting.id, started: Date().addingTimeInterval(-session.initialDuration))
         } catch {
             await stopCapture()
             session = nil
-            lastError = "Couldn't start recording: \(error.localizedDescription)"
+            lastError = "Não foi possível iniciar a gravação: \(error.localizedDescription)"
         }
     }
 
@@ -210,15 +227,19 @@ final class RecordingController: ObservableObject {
         resetAudioLevels()
 
         if settings.autoEnhanceOnStop && settings.hasAIConfigured && store.beginLibraryWork() {
-            Task { @MainActor [weak self] in
+            autoEnhanceTasks[meetingID] = Task { @MainActor [weak self] in
                 guard let self else { return }
-                defer { self.store.endLibraryWork() }
+                defer {
+                    if !Task.isCancelled { self.autoEnhanceTasks[meetingID] = nil }
+                    self.store.endLibraryWork()
+                }
                 // Wait up to 90s for any final queued Whisper chunks to finish.
                 for _ in 0..<180 {
+                    if Task.isCancelled { return }
                     if self.transcriptionWork.wait(timeout: .now()) == .success { break }
                     try? await Task.sleep(nanoseconds: 500_000_000)
                 }
-                guard !self.isRecording,
+                guard !Task.isCancelled, !self.isRecording, !self.isChangingCapture,
                       let m = self.store.meeting(meetingID),
                       (m.hasTranscript || !m.notesMD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 else { return }
@@ -245,7 +266,8 @@ final class RecordingController: ObservableObject {
     }
 
     func enhance(meetingID: UUID, automatic: Bool = false) async {
-        guard store.canWrite, enhancingMeetingID == nil, let meeting = store.meeting(meetingID) else { return }
+        guard store.canWrite, !isChangingCapture, enhancingMeetingID == nil,
+              let meeting = store.meeting(meetingID) else { return }
         guard settings.hasAIConfigured else {
             if !automatic {
                 lastError = EnhanceError.notConfigured.localizedDescription
@@ -321,11 +343,21 @@ final class RecordingController: ObservableObject {
     // MARK: - Retranscribe
 
     func retranscribe(meetingID: UUID) {
-        guard let meeting = store.meeting(meetingID), !isRecording, checkStorage() else { return }
+        guard let meeting = store.meeting(meetingID), !isRecording, !isChangingCapture,
+              !retranscribingMeetingIDs.contains(meetingID), checkStorage() else { return }
         let folder = store.folder(for: meeting)
+        let pipeline = self.pipeline!
+        retranscribingMeetingIDs.insert(meetingID)
         let work = transcriptionWork
         work.enter()
-        Task { await pipeline.retranscribe(meetingID: meetingID, folder: folder) { work.leave() } }
+        Task { [weak self] in
+            await pipeline.retranscribe(meetingID: meetingID, folder: folder) {
+                Task { @MainActor in
+                    self?.retranscribingMeetingIDs.remove(meetingID)
+                    work.leave()
+                }
+            }
+        }
     }
 
     private func checkStorage() -> Bool {

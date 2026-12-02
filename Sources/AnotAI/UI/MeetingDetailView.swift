@@ -163,6 +163,20 @@ struct MeetingDetailView: View {
 
     private func headerActions(_ m: Meeting) -> some View {
         HStack(spacing: 8) {
+            if !isRecordingThis {
+                Button {
+                    Task {
+                        guard recorder.canResumeMeeting(meetingID) else { return }
+                        await recorder.start(meetingID: meetingID)
+                        if recorder.recordingMeetingID == meetingID { tab = .notes }
+                    }
+                } label: {
+                    Label("Retomar gravação", systemImage: "record.circle")
+                }
+                .buttonStyle(.anotaiPrimary)
+                .fixedSize()
+                .disabled(!recorder.canResumeMeeting(meetingID))
+            }
             enhanceButton(m)
             inspectorToggle
             meetingMenu(m)
@@ -212,13 +226,8 @@ struct MeetingDetailView: View {
                 }
                 Text(isEnhancing ? "Aprimorando…" : (m.enhancedMD == nil ? "Aprimorar com IA" : "Reaprimorar"))
             }
-            .anotaiFont(size: 12.5, weight: .semibold)
-            .foregroundStyle(CoastalTheme.btnInkFg)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6.5)
-            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.anotaiPlain)
+        .buttonStyle(.anotaiPrimary)
         .fixedSize()
         .disabled(isEnhancing || (!m.hasTranscript && m.notesMD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
@@ -315,7 +324,8 @@ struct MeetingDetailView: View {
                         onEnhance: {
                             Task { await recorder.enhance(meetingID: meetingID, automatic: false) }
                         },
-                        onSwitchToMinutesPrompt: { tab = .minutesPrompt }
+                        onSwitchToMinutesPrompt: { tab = .minutesPrompt },
+                        onCopy: { copyString($0, toast: "Resumo copiado!") }
                     )
                     .transition(m.enhancedMD != nil && !isEnhancing ? WorkspaceMotion.minutesTransition : .opacity)
                 case .minutesPrompt:
@@ -368,28 +378,13 @@ struct MeetingDetailView: View {
     }
 
     private func exportToolbar(_ m: Meeting) -> some View {
-        Menu {
-            Button("Copiar Markdown para Obsidian") {
-                copyString(Enhancer.buildObsidianMarkdown(meeting: m, includeTranscript: false), toast: "Markdown (Obsidian) copiado!")
-            }
-            Button("Copiar com transcrição") {
-                copyString(Enhancer.buildObsidianMarkdown(meeting: m, includeTranscript: true), toast: "Notas + transcrição copiadas!")
-            }
-            Button("Salvar arquivo .md…") {
-                exportMarkdown(m)
-            }
+        Button {
+            exportMarkdown(m)
         } label: {
             Label("Exportar", systemImage: "square.and.arrow.up")
-                .anotaiFont(size: 12, weight: .medium)
-                .foregroundStyle(CoastalTheme.text)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(CoastalTheme.surface, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(CoastalTheme.separator, lineWidth: 1))
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
+        .buttonStyle(.anotaiOutlinedAction)
+        .help("Exportar reunião como Markdown (.md)")
         .fixedSize()
     }
 
@@ -503,7 +498,7 @@ struct MeetingDetailView: View {
 
     private func exportMarkdown(_ m: Meeting) {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.plainText]
+        panel.allowedContentTypes = [UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText]
         let safe = m.title.filter { $0.isLetter || $0.isNumber || " -_".contains($0) }.trimmingCharacters(in: .whitespaces)
         panel.nameFieldStringValue = "\(safe.isEmpty ? "Reuniao" : safe).md"
         if panel.runModal() == .OK, let url = panel.url {
@@ -524,16 +519,14 @@ private struct MeetingMinutesPromptPane: View {
 
     var body: some View {
         let prompt = Enhancer.buildMeetingMinutesPrompt(meeting: meeting)
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Copie as instruções do Resumo por IA, as anotações e a transcrição disponível. Depois, cole o texto na IA de sua preferência.")
-                .anotaiFont(size: 12.5)
-                .foregroundStyle(CoastalTheme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Button(action: { onCopy(prompt) }) {
-                Label("Copiar prompt e transcrição", systemImage: "doc.on.doc.fill")
+        VStack(spacing: 0) {
+            MeetingCopyAction(
+                instruction: "Copie as instruções do Resumo por IA, as anotações e a transcrição disponível. Depois, cole o texto na IA de sua preferência.",
+                title: "Prompt para resumir com IA externa",
+                copyHelp: "Copia o prompt e a transcrição"
+            ) {
+                onCopy(prompt)
             }
-            .buttonStyle(.anotaiPrimary)
 
             ScrollView {
                 Text(prompt)
@@ -545,7 +538,38 @@ private struct MeetingMinutesPromptPane: View {
             }
             .background(CoastalTheme.surfaceSoft, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(CoastalTheme.separator, lineWidth: 1))
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
         }
-        .padding(16)
+    }
+}
+
+struct MeetingCopyAction: View {
+    let instruction: String
+    let title: String
+    let copyHelp: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(instruction)
+                .anotaiFont(size: 12.5)
+                .foregroundStyle(CoastalTheme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(action: action) {
+                Label(title, systemImage: "doc.on.doc.fill")
+            }
+            .buttonStyle(.anotaiPrimary)
+            .help(copyHelp)
+            .accessibilityHint(copyHelp)
+
+            Rectangle()
+                .fill(CoastalTheme.separator)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
     }
 }

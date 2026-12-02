@@ -12,7 +12,6 @@ struct AskView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.uiScale) private var uiScale
     @FocusState private var fieldFocused: Bool
 
     let meetingID: UUID
@@ -76,15 +75,8 @@ struct AskView: View {
                     } label: {
                         Label("Enviar pergunta", systemImage: "arrow.up")
                             .labelStyle(.iconOnly)
-                            .anotaiFont(size: 13, weight: .semibold)
-                            .foregroundStyle(CoastalTheme.btnInkFg)
-                            .frame(
-                                width: UIScale.dimension(34, scale: uiScale, min: 30, max: 52),
-                                height: UIScale.dimension(34, scale: uiScale, min: 30, max: 52)
-                            )
-                            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
                     }
-                    .buttonStyle(.anotaiPlain)
+                    .buttonStyle(.anotaiPrimaryIcon)
                     .keyboardShortcut(.return, modifiers: .command)
                     .help("Enviar pergunta (⌘↩)")
                     .disabled(!isActive || !canSend || !hasQuestion)

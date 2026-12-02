@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AnotAIButtonStyle: ButtonStyle {
     enum Appearance {
-        case standard, plain, primary, link
+        case standard, plain, primary, danger, outlinedAction, primaryIcon, link
     }
 
     let appearance: Appearance
@@ -23,13 +23,8 @@ struct AnotAIButtonStyle: ButtonStyle {
             configuration.label
         case .link:
             configuration.label.foregroundStyle(CoastalTheme.accent)
-        case .primary:
-            configuration.label
-                .font(UIScale.font(size: 13, weight: .semibold, scale: uiScale))
-                .foregroundStyle(CoastalTheme.btnInkFg)
-                .padding(.horizontal, UIScale.dimension(14, scale: uiScale, min: 11, max: 24))
-                .padding(.vertical, UIScale.dimension(8, scale: uiScale, min: 6, max: 14))
-                .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
+        case .primary, .danger, .outlinedAction, .primaryIcon:
+            actionLabel(configuration.label)
         case .standard:
             configuration.label
                 .font(font)
@@ -45,6 +40,25 @@ struct AnotAIButtonStyle: ButtonStyle {
         }
     }
 
+    private func actionLabel(_ label: Configuration.Label) -> some View {
+        let height = UIScale.dimension(27, scale: uiScale)
+        let shape = RoundedRectangle(cornerRadius: UIScale.dimension(7, scale: uiScale))
+        let iconOnly = appearance == .primaryIcon
+        let outlined = appearance == .outlinedAction
+        let foreground = appearance == .danger ? Color.white : (outlined ? CoastalTheme.text : CoastalTheme.btnInkFg)
+        let background = appearance == .danger ? CoastalTheme.dangerAction : (outlined ? CoastalTheme.surface : CoastalTheme.btnInkBg)
+
+        return label
+            .font(UIScale.font(size: 12.5, weight: .semibold, scale: uiScale))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, iconOnly ? 0 : UIScale.dimension(14, scale: uiScale))
+            .frame(minWidth: iconOnly ? height : nil, minHeight: height)
+            .background(background, in: shape)
+            .overlay {
+                if outlined { shape.strokeBorder(CoastalTheme.border).allowsHitTesting(false) }
+            }
+    }
+
     private var font: Font {
         switch controlSize {
         case .mini: UIScale.font(.caption2, scale: uiScale)
@@ -58,6 +72,9 @@ extension ButtonStyle where Self == AnotAIButtonStyle {
     static var anotaiStandard: Self { .init(appearance: .standard) }
     static var anotaiPlain: Self { .init(appearance: .plain) }
     static var anotaiPrimary: Self { .init(appearance: .primary) }
+    static var anotaiDanger: Self { .init(appearance: .danger) }
+    static var anotaiOutlinedAction: Self { .init(appearance: .outlinedAction) }
+    static var anotaiPrimaryIcon: Self { .init(appearance: .primaryIcon) }
     static var anotaiLink: Self { .init(appearance: .link) }
 }
 

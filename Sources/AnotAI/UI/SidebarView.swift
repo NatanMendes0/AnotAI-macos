@@ -51,23 +51,13 @@ struct SidebarView: View {
                         startMeeting()
                     }
                 } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: recorder.isRecording ? "stop.fill" : "plus")
-                            .anotaiFont(size: 11, weight: .semibold)
-                            .accessibilityHidden(true)
-                        Text(recorder.isRecording ? "Parar gravação" : "Nova reunião")
-                            .anotaiFont(size: 13, weight: .semibold)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(recorder.isRecording ? .white : CoastalTheme.btnInkFg)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        recorder.isRecording ? CoastalTheme.dangerAction : CoastalTheme.btnInkBg,
-                        in: RoundedRectangle(cornerRadius: 8)
+                    Label(
+                        recorder.isRecording ? "Parar gravação" : "Nova reunião",
+                        systemImage: recorder.isRecording ? "stop.fill" : "plus"
                     )
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.anotaiPlain)
+                .buttonStyle(recorder.isRecording ? .anotaiDanger : .anotaiPrimary)
                 .disabled(recorder.isChangingCapture || (!recorder.isRecording && !store.canWrite))
 
                 if !recorder.isRecording {

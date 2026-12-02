@@ -23,16 +23,13 @@ struct TranscriptView: View {
                     .foregroundStyle(CoastalTheme.secondaryText)
                     .multilineTextAlignment(.center)
                 if recorder.recordingMeetingID != meetingID && hasAudioFiles {
-                    Button("Transcrever áudio salvo") {
+                    Button {
                         recorder.retranscribe(meetingID: meetingID)
                         recorder.showToast("Retranscrição local iniciada…")
+                    } label: {
+                        Label("Transcrever áudio salvo", systemImage: "waveform")
                     }
-                    .buttonStyle(.anotaiPlain)
-                    .anotaiFont(size: 12, weight: .semibold)
-                    .foregroundStyle(CoastalTheme.btnInkFg)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 7))
+                    .buttonStyle(.anotaiPrimary)
                 }
             }
             .padding(18)

@@ -9,13 +9,41 @@ final class WavWriter {
     private var dataBytes: UInt32 = 0
     private(set) var finalized = false
 
-    init(url: URL, sampleRate: Int = 16000) throws {
+    var sampleCount: Int { Int(dataBytes) / MemoryLayout<Int16>.size }
+
+    init(url: URL, sampleRate: Int = 16000, preserveExisting: Bool = false) throws {
         self.url = url
         self.sampleRate = sampleRate
-        FileManager.default.createFile(atPath: url.path, contents: nil)
-        let h = try FileHandle(forWritingTo: url)
-        h.write(WavWriter.header(sampleRate: sampleRate, dataBytes: 0))
-        self.handle = h
+        if preserveExisting && FileManager.default.fileExists(atPath: url.path) {
+            let file = try FileHandle(forUpdating: url)
+            do {
+                let emptyHeader = Self.header(sampleRate: sampleRate, dataBytes: 0)
+                let header = try file.read(upToCount: emptyHeader.count)
+                let end = try file.seekToEnd()
+                guard end >= UInt64(emptyHeader.count) else { throw CocoaError(.fileReadCorruptFile) }
+                let bytes = end - UInt64(emptyHeader.count)
+                guard bytes.isMultiple(of: 2), bytes <= UInt64(UInt32.max - 36),
+                      header == Self.header(sampleRate: sampleRate, dataBytes: UInt32(bytes)) || header == emptyHeader
+                else { throw CocoaError(.fileReadCorruptFile) }
+                dataBytes = UInt32(bytes)
+                handle = file
+            } catch {
+                try? file.close()
+                throw error
+            }
+        } else {
+            try Self.header(sampleRate: sampleRate, dataBytes: 0).write(to: url, options: .atomic)
+            let file = try FileHandle(forWritingTo: url)
+            try file.seekToEnd()
+            handle = file
+        }
+    }
+
+    func pad(toSampleCount target: Int) {
+        let silence = [Int16](repeating: 0, count: sampleRate)
+        while sampleCount < target {
+            append(Array(silence.prefix(target - sampleCount)))
+        }
     }
 
     func append(_ samples: [Int16]) {

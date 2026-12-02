@@ -293,11 +293,10 @@ struct AssistantChatView: View {
                     }.help("Interromper resposta").accessibilityLabel("Interromper resposta")
                 } else {
                     Button { send() } label: {
-                        Image(systemName: "arrow.up").anotaiFont(size: 13, weight: .semibold)
-                            .foregroundStyle(CoastalTheme.btnInkFg).frame(width: 32, height: 32)
-                            .background(CoastalTheme.btnInkBg, in: RoundedRectangle(cornerRadius: 8))
+                        Label("Enviar mensagem", systemImage: "arrow.up")
+                            .labelStyle(.iconOnly)
                     }
-                    .buttonStyle(.anotaiPlain).keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.anotaiPrimaryIcon).keyboardShortcut(.return, modifiers: .command)
                     .help("Enviar mensagem (⌘↩)").accessibilityLabel("Enviar mensagem")
                     .disabled(!canSend || question.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

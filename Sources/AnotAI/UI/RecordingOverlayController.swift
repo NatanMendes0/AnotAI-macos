@@ -33,13 +33,30 @@ final class RecordingOverlayController: NSObject, ObservableObject, NSWindowDele
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in self?.keepPanelsOnScreen() }
             }.store(in: &subscriptions)
+
+        let focusNotifications = [
+            NSApplication.didBecomeActiveNotification,
+            NSApplication.didResignActiveNotification,
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification
+        ]
+        for name in focusNotifications {
+            NotificationCenter.default.publisher(for: name)
+                .sink { [weak self] _ in
+                    Task { @MainActor [weak self] in self?.synchronize() }
+                }.store(in: &subscriptions)
+        }
     }
 
     func showControls() {
         guard recorder.isRecording else { return }
         settings.showFloatingRecordingControls = true
         synchronize()
-        controlsPanel?.orderFrontRegardless()
+    }
+
+    private var appWindowIsFocused: Bool {
+        guard NSApp.isActive, let window = NSApp.keyWindow else { return false }
+        return !(window is RecordingFloatingPanel)
     }
 
     private func synchronize() {
@@ -53,6 +70,11 @@ final class RecordingOverlayController: NSObject, ObservableObject, NSWindowDele
         if meetingID != id {
             hideNotes()
             meetingID = id
+        }
+        if appWindowIsFocused {
+            if notesPanel?.isVisible == true { hideNotes() }
+            controlsPanel?.orderOut(nil)
+            return
         }
         if controlsPanel == nil { createControlsPanel() }
         keepPanelsOnScreen()
@@ -92,7 +114,8 @@ final class RecordingOverlayController: NSObject, ObservableObject, NSWindowDele
     }
 
     private func showNotes() {
-        guard let meetingID, recorder.recordingMeetingID == meetingID, let controlsPanel else { return }
+        guard !appWindowIsFocused, let meetingID, recorder.recordingMeetingID == meetingID,
+              let controlsPanel, controlsPanel.isVisible else { return }
         let panel: RecordingFloatingPanel
         if let existing = notesPanel {
             panel = existing

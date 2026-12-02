@@ -88,22 +88,16 @@ struct RecordBar: View {
                 Task { await recorder.togglePause() }
             } label: {
                 Label(recorder.isPaused ? "Retomar" : "Pausar", systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
-                    .anotaiFont(size: 12.5, weight: .semibold)
             }
-            .buttonStyle(.anotaiStandard)
+            .buttonStyle(.anotaiPrimary)
             .disabled(recorder.isChangingCapture)
 
             Button {
                 Task { await recorder.stop() }
             } label: {
                 Label("Parar", systemImage: "stop.fill")
-                    .anotaiFont(size: 12.5, weight: .semibold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(CoastalTheme.dangerAction, in: RoundedRectangle(cornerRadius: 7))
             }
-            .buttonStyle(.anotaiPlain)
+            .buttonStyle(.anotaiDanger)
             .keyboardShortcut(".", modifiers: .command)
             .disabled(recorder.isChangingCapture)
         }

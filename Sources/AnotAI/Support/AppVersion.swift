@@ -3,7 +3,7 @@ import Foundation
 enum AppVersion {
     static let bundleID = "com.natanmendes.anotai"
     static let mcpPort = 4041
-    static let current = "1.7.6"
+    static let current = "1.7.8"
     static let githubRepo = "NatanMendes0/AnotAI-macos"
     static let macZipName = macZipName(for: current)
 
