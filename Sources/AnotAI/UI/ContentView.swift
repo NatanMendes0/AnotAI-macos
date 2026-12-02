@@ -10,9 +10,9 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.uiScale) private var uiScale
     @Binding var selectedMeetingID: UUID?
+    @Binding var showingAssistant: Bool
 
     @State private var searchText = ""
-    @State private var showingAssistant = false
     @StateObject private var assistantConversations = AssistantConversationStore()
     @State private var showSetup = false
     @State private var showInspector = true
@@ -153,12 +153,6 @@ struct ContentView: View {
         }
         .onAppear {
             assistantConversations.openLibrary(store.isAvailable ? store.baseDir : nil)
-            if SetupStatus.current(settings: settings).needsRecordingSetup {
-                showSetup = true
-            }
-            if selectedMeetingID == nil {
-                selectedMeetingID = store.meetings.first?.id
-            }
         }
         .onChange(of: store.baseDir) { _, _ in
             assistantConversations.openLibrary(store.isAvailable ? store.baseDir : nil)

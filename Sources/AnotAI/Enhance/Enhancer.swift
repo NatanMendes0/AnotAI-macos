@@ -99,21 +99,35 @@ final class Enhancer {
         return Self.stripThink(raw)
     }
 
-    func ask(meeting: Meeting, history: [ChatMessage], question: String) async throws -> String {
+    func ask(meeting: Meeting, history: [ChatMessage], question: String,
+             transcriptWindow: ClosedRange<TimeInterval>? = nil) async throws -> String {
         guard hasAnyAI else { throw EnhanceError.notConfigured }
-        let transcript = Self.formatTranscript(meeting.transcript, charBudget: charBudgetForCurrentConfig())
         var context = "Reunião: \(meeting.title)\n"
-        if !meeting.notesMD.isEmpty { context += "\nAnotações:\n\(meeting.notesMD)\n" }
-        if let enhanced = meeting.enhancedMD, !enhanced.isEmpty {
-            context += "\nResumo por IA:\n\(enhanced)\n"
+        let segments: [TranscriptSegment]
+        if let transcriptWindow {
+            segments = meeting.transcript.filter {
+                $0.end > transcriptWindow.lowerBound && $0.start < transcriptWindow.upperBound
+            }
+            guard !segments.isEmpty else { return "Ainda não há transcrição disponível nos últimos cinco minutos da reunião." }
+            context += "Considere apenas a transcrição deste intervalo da reunião: "
+                + "\(formatClock(transcriptWindow.lowerBound))–\(formatClock(transcriptWindow.upperBound)).\n"
+        } else {
+            segments = meeting.transcript
+            if !meeting.notesMD.isEmpty { context += "\nAnotações:\n\(meeting.notesMD)\n" }
+            if let enhanced = meeting.enhancedMD, !enhanced.isEmpty {
+                context += "\nResumo por IA:\n\(enhanced)\n"
+            }
         }
+        let transcript = Self.formatTranscript(segments, charBudget: charBudgetForCurrentConfig())
         context += "\nTranscrição:\n\(transcript.isEmpty ? "(sem transcrição)" : transcript)"
 
         var messages: [(role: String, content: String)] = []
         messages.append(("user", "Contexto da reunião para referência:\n\n\(context)"))
         messages.append(("assistant", "Entendido. Pode perguntar sobre esta reunião."))
-        for m in history.suffix(12) {
-            messages.append((m.role == "assistant" ? "assistant" : "user", m.text))
+        if transcriptWindow == nil {
+            for m in history.suffix(12) {
+                messages.append((m.role == "assistant" ? "assistant" : "user", m.text))
+            }
         }
         messages.append(("user", question))
 

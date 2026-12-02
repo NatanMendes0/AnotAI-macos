@@ -32,6 +32,7 @@ struct SettingsView: View {
         case general = "general"
         case transcription = "transcription"
         case ai = "ai"
+        case quickPrompts = "quickPrompts"
         case templates = "templates"
         case recording = "recording"
         case mcp = "mcp"
@@ -44,6 +45,7 @@ struct SettingsView: View {
             case .general: return "Geral"
             case .transcription: return "Transcrição"
             case .ai: return "Modelos de IA"
+            case .quickPrompts: return "Prompts rápidos"
             case .templates: return "Modelos de Notas"
             case .recording: return "Gravação"
             case .mcp: return "Servidor MCP"
@@ -56,6 +58,7 @@ struct SettingsView: View {
             case .general: return "gearshape"
             case .transcription: return "waveform"
             case .ai: return "sparkles"
+            case .quickPrompts: return "text.bubble"
             case .templates: return "doc.text"
             case .recording: return "mic"
             case .mcp: return "network"
@@ -155,6 +158,7 @@ struct SettingsView: View {
                 case .general: GeneralSettingsTab()
                 case .transcription: TranscriptionSettingsTab()
                 case .ai: AISettingsTab()
+                case .quickPrompts: QuickPromptsSettingsTab()
                 case .templates: TemplatesSettingsTab()
                 case .recording: RecordingSettingsTab()
                 case .mcp: MCPSettingsTab()

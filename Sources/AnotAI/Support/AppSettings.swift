@@ -179,6 +179,17 @@ private enum AppSettingsDefaults {
 /// API key lists live in the macOS Keychain.
 @MainActor
 final class AppSettings: ObservableObject {
+    @AppStorage private var meetingQuickPromptsData: Data
+
+    var meetingQuickPrompts: [MeetingQuickPrompt] {
+        get { MeetingQuickPrompt.load(from: meetingQuickPromptsData) }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            objectWillChange.send()
+            meetingQuickPromptsData = data
+        }
+    }
+
     @AppStorage("themeMode", store: AppSettingsDefaults.store) var themeModeRaw: String = AppThemeMode.light.rawValue
     @AppStorage("uiScale", store: AppSettingsDefaults.store) var uiScale: Double = AppZoom.defaultScale
     @AppStorage("autoEnhanceOnStop", store: AppSettingsDefaults.store) var autoEnhanceOnStop: Bool = true
@@ -329,7 +340,12 @@ final class AppSettings: ObservableObject {
         set { sttEngineRaw = newValue.rawValue; objectWillChange.send() }
     }
 
-    init() {
+    init(quickPromptsDefaults: UserDefaults? = nil) {
+        _meetingQuickPromptsData = AppStorage(
+            wrappedValue: Data(),
+            "meetingQuickPrompts",
+            store: quickPromptsDefaults ?? AppSettingsDefaults.store
+        )
         if let bundle = KeychainHelper.loadKeyBundle() {
             self.groqKeys = bundle["groq"] ?? []
             self.geminiKeys = bundle["gemini"] ?? []

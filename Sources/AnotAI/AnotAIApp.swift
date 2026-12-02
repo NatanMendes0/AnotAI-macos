@@ -13,6 +13,7 @@ struct AnotAIApp: App {
     @StateObject private var mcpManager: MCPServerManager
     @StateObject private var recordingOverlay: RecordingOverlayController
     @State private var selectedMeetingID: UUID?
+    @State private var showingAssistant = false
 
     init() {
         // Hidden CLI entry points for headless verification (--selftest, --transcribe, etc.).
@@ -32,7 +33,6 @@ struct AnotAIApp: App {
         _library = StateObject(wrappedValue: library)
         _mcpManager = StateObject(wrappedValue: mcp)
         _recordingOverlay = StateObject(wrappedValue: recordingOverlay)
-        _selectedMeetingID = State(initialValue: store.meetings.first?.id)
     }
 
     var body: some Scene {
@@ -43,7 +43,7 @@ struct AnotAIApp: App {
                 } else if library.accessError != nil {
                     LibraryRecoveryView()
                 } else {
-                    ContentView(selectedMeetingID: $selectedMeetingID)
+                    ContentView(selectedMeetingID: $selectedMeetingID, showingAssistant: $showingAssistant)
                         .disabled(store.isChanging)
                 }
             }
@@ -69,7 +69,7 @@ struct AnotAIApp: App {
                     library.refresh()
                 }
                 .onChange(of: store.baseDir) { _, _ in
-                    if store.meeting(selectedMeetingID) == nil { selectedMeetingID = store.meetings.first?.id }
+                    if store.meeting(selectedMeetingID) == nil { selectedMeetingID = nil }
                 }
         }
         .defaultSize(width: 1180, height: 760)

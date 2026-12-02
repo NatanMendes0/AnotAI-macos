@@ -10,6 +10,7 @@ struct MeetingChatState {
 struct AskView: View {
     @EnvironmentObject private var store: MeetingStore
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var recorder: RecordingController
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var fieldFocused: Bool
@@ -36,16 +37,7 @@ struct AskView: View {
 
             Divider()
             VStack(alignment: .leading, spacing: 9) {
-                if settings.hasAIConfigured {
-                    suggestions
-                } else {
-                    Button("Configurar IA…") {
-                        UserDefaults.standard.set("ai", forKey: "settingsSelectedTab")
-                        NSApp.activate(ignoringOtherApps: true)
-                        openWindow(id: "settings")
-                    }
-                    .buttonStyle(.anotaiLink)
-                }
+                suggestions
 
                 HStack(alignment: .bottom, spacing: 9) {
                     TextField(
@@ -83,7 +75,7 @@ struct AskView: View {
                 }
             }
             .padding(12)
-            .background(CoastalTheme.surfaceSoft)
+            .background(CoastalTheme.surfaceSoft, in: UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16))
         }
         .onChange(of: isActive) { _, active in
             if !active { fieldFocused = false }
@@ -162,25 +154,45 @@ struct AskView: View {
     }
 
     private var suggestions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
-                suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+        HStack(spacing: 8) {
+            if settings.hasAIConfigured {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(settings.meetingQuickPrompts) { prompt in
+                            suggestion(prompt)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .disabled(!canSend)
+            } else {
+                Button("Configurar IA…") { openSettings(.ai) }
+                    .buttonStyle(.anotaiLink)
+                Spacer(minLength: 0)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                suggestion("Plano de ação", prompt: "Liste todos os itens de ação, responsáveis e prazos combinados nesta reunião.")
-                suggestion("E-mail de follow-up", prompt: "Escreva um e-mail curto de follow-up resumindo os principais pontos e próximos passos.")
+            Button {
+                openSettings(.quickPrompts)
+            } label: {
+                Label("Editar prompts rápidos", systemImage: "slider.horizontal.3")
+                    .labelStyle(.iconOnly)
             }
+            .buttonStyle(.anotaiStandard)
+            .help("Editar prompts rápidos")
         }
-        .disabled(!canSend)
     }
 
-    private func suggestion(_ title: String, prompt: String) -> some View {
+    private func openSettings(_ tab: SettingsView.SettingsTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: "settingsSelectedTab")
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: "settings")
+    }
+
+    private func suggestion(_ prompt: MeetingQuickPrompt) -> some View {
         Button {
-            send(custom: prompt)
+            send(quickPrompt: prompt)
         } label: {
-            Text(title)
+            Text(prompt.title)
                 .anotaiFont(size: 11, weight: .medium)
                 .foregroundStyle(CoastalTheme.secondaryText)
                 .padding(.horizontal, 8)
@@ -195,12 +207,14 @@ struct AskView: View {
         .buttonStyle(.anotaiPlain)
     }
 
-    private func send(custom: String? = nil) {
-        let question = (custom ?? chat.question).trimmingCharacters(in: .whitespacesAndNewlines)
+    private func send(quickPrompt: MeetingQuickPrompt? = nil) {
+        let question = (quickPrompt?.prompt ?? chat.question).trimmingCharacters(in: .whitespacesAndNewlines)
         guard isActive, canSend, !question.isEmpty,
               let meeting = store.meeting(meetingID), store.beginLibraryWork() else { return }
 
-        if custom == nil { chat.question = "" }
+        let elapsed = recorder.recordingMeetingID == meetingID ? recorder.elapsedRecordingTime() : 0
+        let transcriptWindow = quickPrompt?.transcriptWindow(for: meeting, elapsed: elapsed)
+        if quickPrompt == nil { chat.question = "" }
         chat.error = nil
         chat.thinking = true
         store.appendChat(meetingID, message: ChatMessage(role: "user", text: question))
@@ -214,7 +228,8 @@ struct AskView: View {
                 let answer = try await Enhancer(settings: settings).ask(
                     meeting: meeting,
                     history: meeting.chat,
-                    question: question
+                    question: question,
+                    transcriptWindow: transcriptWindow
                 )
                 store.appendChat(meetingID, message: ChatMessage(role: "assistant", text: answer))
             } catch {

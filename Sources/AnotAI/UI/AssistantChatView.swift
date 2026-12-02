@@ -134,7 +134,9 @@ struct AssistantChatView: View {
             }
             Text("Histórico salvo na sua biblioteca").anotaiFont(size: 10.5).foregroundStyle(CoastalTheme.faintText)
         }
-        .padding(12).frame(maxHeight: .infinity, alignment: .top).background(CoastalTheme.surfaceSoft)
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(CoastalTheme.surfaceSoft, in: Rectangle())
     }
 
     private func historyRow(_ item: AssistantConversation) -> some View {
@@ -310,7 +312,8 @@ struct AssistantChatView: View {
             }.anotaiFont(size: 10.5).foregroundStyle(CoastalTheme.faintText)
         }
         .padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: readingWidth)
-        .frame(maxWidth: .infinity).background(CoastalTheme.surfaceSoft)
+        .frame(maxWidth: .infinity)
+        .background(CoastalTheme.surfaceSoft, in: Rectangle())
     }
 
     private func newConversation() {

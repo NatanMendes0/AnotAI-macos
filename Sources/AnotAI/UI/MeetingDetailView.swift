@@ -20,8 +20,8 @@ struct MeetingDetailView: View {
     }
 
     private enum InspectorTab: String, CaseIterable {
-        case transcript = "Transcrição"
         case ask = "Perguntar à IA"
+        case transcript = "Transcrição"
     }
 
     @State private var tab: LeftTab = .notes
@@ -256,12 +256,6 @@ struct MeetingDetailView: View {
 
     private func meetingMenu(_ m: Meeting) -> some View {
         Menu {
-            Button("Retranscrever do áudio") {
-                recorder.retranscribe(meetingID: meetingID)
-                recorder.showToast("Retranscrição iniciada…")
-            }
-            .disabled(recorder.isRecording)
-
             Button("Abrir pasta no Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([store.folder(for: m)])
             }
@@ -307,7 +301,7 @@ struct MeetingDetailView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(CoastalTheme.surfaceSoft)
+            .background(CoastalTheme.surfaceSoft, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
 
             Rectangle().fill(CoastalTheme.separator).frame(height: 1)
 
@@ -401,17 +395,17 @@ struct MeetingDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
+                    inspectorTabButton(.ask, fixedWidth: false)
                     HStack(spacing: 4) {
                         inspectorTabButton(.transcript, fixedWidth: false)
                         retranscribeButton(m)
                     }
-                    inspectorTabButton(.ask, fixedWidth: false)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CoastalTheme.surfaceSoft)
+            .background(CoastalTheme.surfaceSoft, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
             .animation(reduceMotion ? nil : WorkspaceMotion.content, value: inspectorTab)
 
             Divider()

@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis de cada versão do AnotAI para macOS são documentadas aqui e publicadas automaticamente nas Releases do GitHub.
 
+## v1.7.9
+
+- **Perguntar à IA** aparece à esquerda de **Transcrição** no painel direito.
+- O atalho **O que aconteceu nos últimos 5 min?** consulta a transcrição dos cinco minutos mais recentes. Na aba **Prompts rápidos** das Configurações, é possível criar, editar e excluir atalhos.
+- O menu da reunião agrupa as ações de abrir a pasta e excluir a reunião. A retranscrição fica disponível na aba **Transcrição**.
+- Os cabeçalhos da reunião e a área de envio de perguntas têm cantos retos nas junções com o conteúdo.
+- O painel de conversas e a área de envio do Assistente IA também têm cantos retos nas junções internas.
+- O ícone da barra lateral é preparado para a escala de cada tela, preservando os detalhes em monitores 1×.
+- Ao abrir o app após encerrá-lo por completo, ele inicia na tela **Antes de gravar**. Fechar só a janela preserva a navegação da sessão.
+
 ## v1.7.8
 
 - Na aba **Resumo por IA**, copie o resumo em Markdown. Nas duas abas de IA, uma linha separa a ação de cópia do conteúdo.
